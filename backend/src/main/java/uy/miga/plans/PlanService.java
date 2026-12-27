@@ -279,7 +279,7 @@ public class PlanService {
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void validateProfessionalProposal(ProfessionalPlanProposal proposal) {
-        var keys = java.util.Arrays.stream(DEFAULT_GROUPS).map(g -> (String) g[3]).collect(Collectors.toSet());
+        var keys = DEFAULT_GROUPS.stream().map(g -> (String) g[3]).collect(Collectors.toSet());
         Set<String> mealNames = new HashSet<>();
         List<MealSaveDto> meals = new java.util.ArrayList<>();
         if (proposal == null || proposal.meals() == null || proposal.meals().isEmpty() || proposal.meals().size() > 12)
