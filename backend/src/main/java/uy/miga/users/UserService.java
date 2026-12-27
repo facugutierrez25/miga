@@ -70,7 +70,7 @@ public class UserService {
 
     @Transactional
     void deleteAccount(String email, String password) {
-        User user = repository.findByEmail(email).orElseThrow(InvalidCredentialsException::new);
+        User user = repository.findByEmailForUpdate(email).orElseThrow(InvalidCredentialsException::new);
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN, "Contraseña incorrecta. No se eliminó tu cuenta.");
