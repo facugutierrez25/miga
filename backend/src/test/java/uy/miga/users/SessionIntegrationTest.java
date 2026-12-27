@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Sesión persistente con refresh token en cookie (ADR 0004, issue #296). */
-@SpringBootTest(classes = MigaApplication.class, webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@SpringBootTest(classes = MigaApplication.class, webEnvironment = SpringBootTest.WebEnvironment.MOCK, properties = "app.password-reset.enabled=false")
 @ActiveProfiles("test")
 class SessionIntegrationTest {
 
@@ -67,6 +67,16 @@ class SessionIntegrationTest {
         if (cookie != null) req.cookie(new Cookie(AuthCookies.NAME, cookie));
         if (origin != null) req.header("Origin", origin);
         return mockMvc.perform(req).andReturn();
+    }
+
+    @Test
+    void passwordResetIsDisabledWhenFlagOff() throws Exception {
+        assertThat(context.getBeansOfType(PasswordResetController.class)).isEmpty();
+        assertThat(context.getBeansOfType(PasswordResetDispatcher.class)).isEmpty();
+        mockMvc.perform(post("/api/v1/auth/request-password-reset").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"test@example.test\"}")).andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"token\":\"invalid\",\"password\":\"Segura1234!\"}")).andExpect(status().isNotFound());
     }
 
     @Test

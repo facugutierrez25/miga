@@ -40,6 +40,9 @@ public class RateLimiter {
     private final BucketStore resend;
     private final BucketStore email;
     private final BucketStore feedback;
+    private final BucketStore resetEmail;
+    private final BucketStore resetRequest;
+    private final BucketStore resetConsume;
 
     public RateLimiter(Props props) {
         this.props = props;
@@ -47,6 +50,9 @@ public class RateLimiter {
         register = new BucketStore(props.registerPerHour(), Duration.ofHours(1), props.maxBuckets());
         resend = new BucketStore(props.resendPerHour(), Duration.ofHours(1), props.maxBuckets());
         feedback = new BucketStore(10, Duration.ofHours(1), props.maxBuckets());
+        resetRequest = new BucketStore(props.resendPerHour(), Duration.ofHours(1), props.maxBuckets());
+        resetConsume = new BucketStore(props.loginPerMinute(), Duration.ofMinutes(1), props.maxBuckets());
+        resetEmail = new BucketStore(3, Duration.ofHours(1), props.maxBuckets());
         email = new BucketStore(10, Duration.ofMinutes(15), props.maxBuckets());
     }
 
@@ -59,9 +65,13 @@ public class RateLimiter {
             case "/api/v1/users" -> register.consume(ip) ? 0 : 3600;
             case "/api/v1/feedback" -> feedback.consume(ip) ? 0 : 3600;
             case "/api/v1/auth/resend-verification" -> resend.consume(ip) ? 0 : 3600;
+            case "/api/v1/auth/request-password-reset" -> resetRequest.consume(ip) ? 0 : 3600;
+            case "/api/v1/auth/reset-password" -> resetConsume.consume(ip) ? 0 : 60;
             default -> 0;
         };
     }
+
+    boolean allowResetEmail(String value) { return !props.enabled() || resetEmail.consume(value.strip().toLowerCase(Locale.ROOT)); }
 
     public boolean allowLoginEmail(String value) {
         return !props.enabled() || email.consume(value.strip().toLowerCase(Locale.ROOT));
