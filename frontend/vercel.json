@@ -46,6 +46,21 @@
       ]
     },
     {
+      "source": "/recuperar-contrasena",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    },
+    {
+      "source": "/restablecer-contrasena",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
       "source": "/login",
       "headers": [
         {
@@ -124,6 +139,14 @@
           "key": "X-Robots-Tag",
           "value": "noindex"
         }
+      ]
+    },
+    {
+      "source": "/profesional",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
       ]
     },
     {

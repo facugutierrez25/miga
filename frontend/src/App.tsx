@@ -37,7 +37,11 @@ const ProfilePage = lazyPage(() => import('./pages/ProfilePage'))
 const MyPlanPage = lazyPage(() => import('./pages/MyPlanPage'))
 const OnboardingPage = lazyPage(() => import('./pages/OnboardingPage'))
 const PrivacyPage = lazyPage(() => import('./pages/PrivacyPage'))
+const RequestPasswordResetPage = lazyPage(() => import('./pages/PasswordResetPage').then(m => ({ default: m.RequestPasswordResetPage })))
+const ResetPasswordPage = lazyPage(() => import('./pages/PasswordResetPage').then(m => ({ default: m.ResetPasswordPage })))
 const VerifyEmailPage = lazyPage(() => import('./pages/VerifyEmailPage'))
+const ProfessionalPage = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
+  ? lazyPage(() => import('./pages/ProfessionalPage')) : null
 
 function AuthLayout() {
   const { token, restoring } = useAuth()
@@ -52,7 +56,10 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route path="/register" element={<RegisterPage />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/privacidad" element={<PrivacyPage />} />
+    <Route path="/recuperar-contrasena" element={<RequestPasswordResetPage />} />
+    <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
     <Route path="/verificar-email" element={<VerifyEmailPage />} />
+    {ProfessionalPage && <Route path="/profesional" element={<ProfessionalPage />} />}
     <Route element={<AuthLayout />}>
       <Route path="/hoy" element={<TodayPage />} />
       <Route path="/semana" element={<WeekPage />} />

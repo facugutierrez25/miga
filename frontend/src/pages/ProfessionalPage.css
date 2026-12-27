@@ -1,0 +1,79 @@
+/* Pantalla profesional independiente; no altera layout ni barra del paciente. */
+.pro-shell { min-height: 100dvh; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.pro-topbar { max-width: 70rem; margin: 0 auto; padding: .8rem 1rem .3rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.pro-brand { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; color: var(--text-secondary); font-size: .85rem; }
+.pro-topbar button { min-height: 44px; border: 1px solid var(--control-border); background: var(--surface); color: var(--ink); border-radius: 12px; padding: .5rem .65rem; font: inherit; font-size: .85rem; cursor: pointer; }
+.pro-topbar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pro-page {
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: 1rem;
+  color: var(--ink);
+  min-width: 0;
+}
+.pro-heading { margin-bottom: 1.25rem; }
+.pro-heading h1 { margin: 0 0 .25rem; }
+.pro-muted { color: var(--text-secondary); line-height: 1.5; overflow-wrap: anywhere; }
+.pro-layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.pro-card {
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  padding: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pro-card h2 { font-size: 1.3rem; margin: 0 0 .75rem; }
+.pro-card h3 { margin: .25rem 0 .5rem; font-size: 1.05rem; }
+.pro-card p { margin: .25rem 0 .75rem; }
+.pro-card button, .pro-dates input {
+  min-height: 44px;
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: .65rem .8rem;
+  font: inherit;
+  cursor: pointer;
+  max-width: 100%;
+}
+.pro-card button:focus-visible, .pro-dates input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.pro-card button[aria-pressed="true"] {
+  background: var(--surface-2);
+  border-color: var(--ink);
+  font-weight: 700;
+}
+.pro-card .pro-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.pro-card ul { list-style: none; padding: 0; margin: 0; }
+.pro-patients li + li { margin-top: .5rem; }
+.pro-patients li button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+.pro-pagination, .pro-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.pro-tabs { margin-bottom: 1rem; }
+.pro-dates {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+  min-width: 0;
+  display: grid;
+  gap: .6rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pro-dates legend { color: var(--text-secondary); font-size: .9rem; margin-bottom: .5rem; }
+.pro-dates label { display: grid; gap: .3rem; font-size: .9rem; min-width: 0; }
+.pro-dates input { width: 100%; min-width: 0; box-sizing: border-box; }
+.pro-item, .pro-summary li { border-top: 1px solid var(--line); padding: .85rem 0; }
+.pro-portions li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .6rem; padding: .25rem 0; }
+.pro-summary li, .pro-entries li { display: flex; flex-direction: column; gap: .2rem; overflow-wrap: anywhere; }
+.pro-note { background: var(--surface-2); padding: .8rem; border-radius: 12px; white-space: pre-wrap; margin: .75rem 0; }
+.pro-note p { margin: .25rem 0 0; }
+.pro-entries li { padding: .65rem 0; border-bottom: 1px solid var(--line); }
+.pro-entries small { color: var(--text-secondary); }
+@media (max-width: 360px) { .pro-dates { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 768px) { .pro-layout { grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr); align-items: start; } }
