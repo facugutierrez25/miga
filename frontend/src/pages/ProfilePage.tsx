@@ -6,6 +6,7 @@ import { useAuth } from '../auth/authTypes'
 import { useTheme, type Theme } from '../hooks/useTheme'
 import Brand from '../components/Brand'
 import { useTitle } from '../hooks/useTitle'
+import { useAppUpdate } from '../hooks/useAppUpdate'
 import './ProfilePage.css'
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -19,6 +20,7 @@ export default function ProfilePage() {
   const { token, email, firstName, logout } = useAuth()
   const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
+  const updateAvailable = useAppUpdate()
 
   const [deletionOpen, setDeletionOpen] = useState(false)
   const [password, setPassword] = useState('')
@@ -62,6 +64,13 @@ export default function ProfilePage() {
 
         <h2>Tema</h2>
         <Segmented label="Tema de la aplicación" options={THEMES} value={theme} onChange={setTheme} />
+
+        {updateAvailable && !deletionOpen && <section className="perfil-update perfil-card" aria-label="Actualización de Miga">
+          <p role="status">Hay una nueva versión de Miga.</p>
+          <button type="button" className="btn-cerrar-sesion" onClick={() => window.location.reload()}>
+            Actualizar Miga
+          </button>
+        </section>}
 
         <h2>Tus datos</h2>
         <ul className="perfil-card perfil-list">

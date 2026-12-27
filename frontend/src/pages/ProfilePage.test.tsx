@@ -164,3 +164,27 @@ test.each(['Claro', 'Oscuro'])('el acceso para eliminar la cuenta usa la clase d
   fireEvent.click(screen.getByRole('radio', { name: theme }))
   expect(screen.getByRole('button', { name: 'Eliminar mi cuenta' })).toHaveClass('perfil-delete-link')
 })
+
+test('ofrece actualizar solo cuando hay una versión nueva y no durante la eliminación', async () => {
+  const script = document.createElement('script')
+  script.type = 'module'
+  script.src = '/assets/index-old.js'
+  document.head.append(script)
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true,
+    text: async () => '<script type="module" src="/assets/index-new.js"></script>',
+  }))
+  try {
+    renderProfile()
+    expect(await screen.findByRole('status')).toHaveTextContent('Hay una nueva versión de Miga')
+    expect(screen.getByRole('button', { name: 'Actualizar Miga' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar mi cuenta' }))
+    expect(screen.queryByRole('button', { name: 'Actualizar Miga' })).not.toBeInTheDocument()
+    expect(mockLogout).not.toHaveBeenCalled()
+  } finally {
+    script.remove()
+    visibility.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
