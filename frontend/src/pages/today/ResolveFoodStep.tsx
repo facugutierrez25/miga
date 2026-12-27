@@ -1,6 +1,6 @@
 import { validGroupPortions } from '../../lib/groupPortions'
 import { GroupPortionsEditor } from '../../components/GroupPortionsEditor'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   resolveItem,
   type EntryItemDto,
@@ -19,6 +19,7 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
   const [query, setQuery] = useState(item.food)
   const { results, error: searchError, loading, debouncing, empty } = useCatalogSearch(token, query)
   const [remember, setRemember] = useState(true)
+  const rememberHintId = useId()
   const [editingGroups, setEditingGroups] = useState(false)
   const [rows, setRows] = useState([{ foodGroupId: Object.keys(groups)[0] || '', portions: '1' }])
   const [saving, setSaving] = useState(false)
@@ -38,6 +39,13 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
   return <div className="resolve-food">
     <fieldset disabled={saving}>
       <label>Buscar algo parecido<input value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <div className="resolve-scope">
+        <label className="resolve-remember"><input type="checkbox" checked={remember} aria-describedby={rememberHintId}
+          onChange={event => setRemember(event.target.checked)} />Reconocerlo siempre que lo escriba</label>
+        <p id={rememberHintId} className="muted sm" aria-live="polite">
+          {remember ? 'También se aplicará a futuras comidas.' : 'Solo se aplicará a esta comida.'}
+        </p>
+      </div>
       {query.trim().length < 2 && <p>Escribí al menos 2 caracteres para buscar en el catálogo.</p>}
       {(loading || debouncing) && <p role="status">Buscando…</p>}
       {searchError && <p role="alert">{searchError}</p>}
@@ -45,7 +53,7 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
       {results.map(result => <article key={result.uid}>
         <strong>{result.alimento}</strong><p>{result.textoRegla}</p>
         {result.alcance && <p>{result.alcance === 'USUARIO' ? 'Tus alimentos' : result.alcance === 'PLAN' ? 'De tu plan' : 'Catálogo'}</p>}
-        <button type="button" className="resolve-primary" onClick={() => void save({ kind: 'SAME_AS', ruleUid: result.uid }, result.alimento)}>Es esto</button>
+        <button type="button" className="resolve-primary" aria-label={`Es esto: ${result.alimento}`} onClick={() => void save({ kind: 'SAME_AS', ruleUid: result.uid }, result.alimento)}>Es esto</button>
       </article>)}
       <p>¿No está? Elegí cómo cuenta</p>
       <button type="button" onClick={() => setEditingGroups(true)}>Elegir grupos y porciones</button>
@@ -59,7 +67,6 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
       </div>}
       <button type="button" onClick={() => void save({ kind: 'FLEXIBLE' }, 'comida flexible')}>Comida flexible</button>
       <button type="button" onClick={() => void save({ kind: 'NOT_COUNTED' }, 'algo que no cuenta para el plan')}>No cuenta</button>
-      <label className="resolve-remember"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />Reconocerlo siempre que lo escriba</label>
       <button type="button" className="nota-link" onClick={onBack}>Dejarlo así para mi nutri</button>
     </fieldset>
     {error && <p role="alert">No se pudo guardar. Probá de nuevo.</p>}

@@ -31,7 +31,7 @@ test('resuelve por catálogo y deshace restaurando el aviso', async () => {
   vi.mocked(searchCatalog).mockResolvedValue([{ uid: 'milanesa', alcance: 'CATALOGO', alimento: 'Milanesa', sinonimos: [], tipo: 'NORMAL', groupUid: null, textoRegla: '1 porción', ajustadoPorUid: null }])
   await openResolution()
   expect(screen.getByRole('heading', { name: '¿Qué es «milanesa rara»?' })).toBeVisible()
-  fireEvent.click(await screen.findByRole('button', { name: 'Es esto' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Es esto: Milanesa' }))
   await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind: 'SAME_AS', ruleUid: 'milanesa', remember: true }))
   expect(await screen.findByText(/Listo:.*Milanesa/)).toHaveTextContent('Lo voy a reconocer la próxima vez.')
   vi.mocked(recordsApi.undoResolveItem).mockImplementation(async () => {
@@ -79,4 +79,21 @@ test.each([['Comida flexible', 'FLEXIBLE'], ['No cuenta', 'NOT_COUNTED']])('resu
   fireEvent.click(screen.getByRole('button', { name: label }))
   await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind, remember: false }))
   expect(await screen.findByText(/Listo:/)).not.toHaveTextContent('Lo voy a reconocer')
+})
+
+test('permite decidir si recordar antes de elegir una coincidencia', async () => {
+  mockResolution()
+  vi.mocked(searchCatalog).mockResolvedValue([
+    { uid: 'milanesa', alcance: 'CATALOGO', alimento: 'Milanesa', sinonimos: [], tipo: 'NORMAL', groupUid: null, textoRegla: '1 porción', ajustadoPorUid: null },
+    { uid: 'pollo', alcance: 'CATALOGO', alimento: 'Pollo', sinonimos: [], tipo: 'NORMAL', groupUid: null, textoRegla: '2 porciones', ajustadoPorUid: null },
+  ])
+  await openResolution()
+  const remember = screen.getByRole('checkbox', { name: 'Reconocerlo siempre que lo escriba' })
+  const actions = await screen.findAllByRole('button', { name: /Es esto/ })
+  expect(remember.compareDocumentPosition(actions[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(remember).toHaveAccessibleDescription('También se aplicará a futuras comidas.')
+  fireEvent.click(remember)
+  expect(remember).toHaveAccessibleDescription('Solo se aplicará a esta comida.')
+  fireEvent.click(screen.getByRole('button', { name: 'Es esto: Milanesa' }))
+  await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind: 'SAME_AS', ruleUid: 'milanesa', remember: false }))
 })

@@ -66,7 +66,7 @@ test('lo de siempre guarda en un toque, bloquea doble envío y permite editar de
   expect(suggestion.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   fireEvent.click(suggestion)
   fireEvent.click(suggestion)
-  expect(suggestion).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Anotar: leche con pan' })).not.toBeInTheDocument()
   expect(mockSaveNote).toHaveBeenCalledTimes(1)
   expect(mockSaveNote).toHaveBeenCalledWith('tok', expect.any(String), 1, 'leche con pan', null)
   finish({ status: 'REGISTRADA' as const, noteId: 1, version: 1, text: 'leche con pan', date: emptyDay.date, mealId: 1, items: [], entries: [], comparison: [] })
@@ -75,6 +75,21 @@ test('lo de siempre guarda en un toque, bloquea doble envío y permite editar de
   fireEvent.change(screen.getByRole('textbox', { name: '¿Qué comiste?' }), { target: { value: 'otra nota' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
   expect(mockSaveNote).toHaveBeenLastCalledWith('tok', expect.any(String), 1, 'otra nota', 1)
+})
+
+test('al escribir, las sugerencias no pueden reemplazar ni guardar el borrador', async () => {
+  mockGetMyPlan.mockResolvedValue(planWithMeal)
+  mockGetSuggestions.mockResolvedValue(['leche con pan'])
+  renderToday()
+  await openNote()
+  const draft = screen.getByRole('textbox', { name: '¿Qué comiste?' })
+  expect(await screen.findByRole('button', { name: 'Anotar: leche con pan' })).toBeVisible()
+  fireEvent.change(draft, { target: { value: 'mate con tostadas' } })
+  expect(screen.queryByRole('button', { name: 'Anotar: leche con pan' })).not.toBeInTheDocument()
+  expect(draft).toHaveValue('mate con tostadas')
+  expect(mockSaveNote).not.toHaveBeenCalled()
+  fireEvent.change(draft, { target: { value: '' } })
+  expect(screen.getByRole('button', { name: 'Anotar: leche con pan' })).toBeVisible()
 })
 
 test('lo dictado mientras se guarda no se pierde al terminar el guardado', async () => {
