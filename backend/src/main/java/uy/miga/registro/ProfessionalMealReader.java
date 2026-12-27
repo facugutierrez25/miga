@@ -34,6 +34,14 @@ public class ProfessionalMealReader {
                                 String origin, String ruleType, boolean userDefined) {}
     private record Key(LocalDate date, Long mealId) {}
 
+    // Solo para la confirmación del propio paciente: no cargar textos de hoy.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean hasAnyRecordOn(long userId, LocalDate date) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+            "select exists(select 1 from meal_notes where user_id=? and fecha=?)",
+            Boolean.class, userId, date));
+    }
+
     // El resumen conoce únicamente si la persona registró una nota. No carga sus textos.
     @Transactional(propagation = Propagation.MANDATORY)
     public Set<LocalDate> recordedDates(long userId, LocalDate from, LocalDate to) {
