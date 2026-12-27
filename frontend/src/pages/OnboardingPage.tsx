@@ -98,7 +98,7 @@ function Step1({ onNext, onSkip, onImport }: { onNext: () => void; onSkip: () =>
       </div>
       <div className="ob-step__actions">
         <button className="btn-primary ob-btn" onClick={onNext}>Empezar</button>
-        <button className="btn-secondary ob-btn" onClick={onImport}>Importar plan desde texto</button>
+        <button className="btn-secondary ob-btn" onClick={onImport}>Importar plan desde PDF o texto</button>
         <button className="btn-skip" onClick={onSkip}>Cargar yo solo</button>
       </div>
     </div>
