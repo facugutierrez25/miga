@@ -198,3 +198,52 @@ test('enabled route still requires a session and clears patient state on logout'
   expect(await screen.findByText('Inicio')).toBeInTheDocument()
   expect(screen.queryByText(record.noteText)).not.toBeInTheDocument()
 })
+
+test('compact patient list exposes granted sections and secondary invitation without requesting other data', async () => {
+  const { container } = render(<ProfessionalDashboard token="synthetic-token" />)
+  const sofia = await screen.findByRole('button', { name: 'Sofía' })
+  expect(sofia).toHaveTextContent('Anotaciones')
+  expect(screen.getByRole('button', { name: 'Martín' })).toHaveTextContent('2 secciones')
+  const invite = container.querySelector<HTMLDetailsElement>('.pro-invite-disclosure')!
+  expect(invite.open).toBe(false)
+  expect(paths()).not.toContain('/api/v1/professional/invitations')
+  fireEvent.click(invite.querySelector('summary')!)
+  // Native disclosure mounts the existing form; no invitation is sent by opening.
+  expect(screen.getByLabelText('Email del paciente')).toBeInTheDocument()
+  expect(paths()).not.toContain('/api/v1/professional/invitations')
+  fireEvent.click(sofia)
+  expect(sofia).toHaveAttribute('aria-pressed', 'true')
+  expect(await screen.findByText(record.noteText)).toBeInTheDocument()
+  expect(paths()).not.toContain(aPath + '/summary')
+})
+
+test('weekly summary uses one scale, distinguishes missing from zero and does not infer compliance', async () => {
+  const original = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation((input, init) => {
+    if (urlOf(input).pathname === bPath + '/summary') return reply([
+      { date: '2026-12-23', hasData: false, hasPlan: true, totalRecorded: 0, totalGoal: 0 },
+      { date: '2026-12-24', hasData: true, hasPlan: true, totalRecorded: 1, totalGoal: 3 },
+      { date: '2026-12-25', hasData: true, hasPlan: true, totalRecorded: 0, totalGoal: 3 },
+      { date: '2026-12-26', hasData: false, hasPlan: true, totalRecorded: 0, totalGoal: 3 },
+      { date: '2026-12-27', hasData: true, hasPlan: false, totalRecorded: 5, totalGoal: null },
+    ])
+    return original(input, init)
+  })
+  const { container } = render(<ProfessionalDashboard token="synthetic-token" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Martín' }))
+  expect(await screen.findByText('Merienda')).toBeInTheDocument()
+  expect(screen.getByText('1 porción')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Resumen' }))
+  expect(await screen.findByText('Días con registro')).toBeInTheDocument()
+  expect(screen.getByText('1 registrada')).toBeInTheDocument()
+  expect(screen.getByText('0 registradas')).toBeInTheDocument()
+  expect(screen.getAllByText('Sin registro')).toHaveLength(2)
+  expect(screen.getByText('Meta 0')).toBeInTheDocument()
+  expect(screen.getByText('Sin plan ese día')).toBeInTheDocument()
+  expect(screen.getByText(/Sin registro no significa cero/)).toBeInTheDocument()
+  expect(container.querySelectorAll('.pro-bar-recorded')).toHaveLength(2)
+  expect(container.querySelectorAll('.pro-summary-missing')).toHaveLength(2)
+  expect(container.querySelectorAll('.pro-bar-target')).toHaveLength(3)
+  expect(container.querySelector('.pro-summary-section')).not.toHaveTextContent('%')
+  expect(paths()).not.toContain(bPath + '/meal-records')
+})

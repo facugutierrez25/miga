@@ -40,6 +40,22 @@ function amount(value: number) {
   return value.toLocaleString('es-UY', { maximumFractionDigits: 3 })
 }
 
+function portions(value: number) {
+  return `${amount(value)} porción${value === 1 ? '' : 'es'}`
+}
+
+function dayShort(day: string) {
+  const date = new Date(day + 'T12:00:00Z')
+  const weekday = date.toLocaleDateString('es-UY', { weekday: 'short', timeZone: 'America/Montevideo' })
+  const number = date.toLocaleDateString('es-UY', { day: 'numeric', timeZone: 'America/Montevideo' })
+  return `${weekday.replace('.', '').replace(/^./, c => c.toUpperCase())} ${number}`
+}
+
+function PatientAvatar({ link }: { link: PatientLink }) {
+  const initial = Array.from(linkName(link))[0]?.toLocaleUpperCase('es-UY') ?? 'P'
+  return <span className="pro-avatar" aria-hidden="true">{initial}</span>
+}
+
 function emptyState() {
   return <p className="pro-muted">No hay información registrada en este período.</p>
 }
@@ -56,18 +72,25 @@ function tabsFor(link: PatientLink): { tab: Tab; label: string }[] {
   ]
 }
 
+function sharedLabel(link: PatientLink) {
+  const tabs = tabsFor(link)
+  if (!tabs.length) return 'Solo vínculo'
+  if (tabs.length === 1) return tabs[0].label
+  return `${tabs.length} secciones`
+}
+
 function PlanView({ data }: { data: CurrentPlan }) {
   const plan = data.plan
   if (!plan) return <p className="pro-muted">Todavía no hay un plan cargado.</p>
   const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
   return <div className="pro-section">
-    <p className="pro-muted">Plan desde el {dateLabel(plan.createdAt)}{plan.mode === 'LIBRE' ? ' · Libre' : ''}</p>
+    <div className="pro-section-intro"><h3>Plan alimentario</h3><p className="pro-muted">Vigente desde el {dateLabel(plan.createdAt)}{plan.mode === 'LIBRE' ? ' · Libre' : ''}</p></div>
     {plan.meals.length === 0 ? <p>Sin comidas definidas.</p> : plan.meals.map((meal, index) => (
       <article className="pro-item" key={index}>
         <h3>{meal.name}</h3>
         <p className="pro-muted">{meal.suggestedTime?.slice(0, 5)}{meal.weekdays?.length ? ' · ' + meal.weekdays.map(d => weekdays[d - 1]).join(', ') : ''}</p>
         <ul className="pro-portions">
-          {meal.portions.map((portion, i) => <li key={i}><span>{portion.group}</span><strong>{amount(portion.portions)} porción{portion.portions !== 1 ? 'es' : ''}</strong></li>)}
+          {meal.portions.map((portion, i) => <li key={i}><span className="pro-portion-label"><span className="pro-miga" aria-hidden="true" />{portion.group}</span><strong>{portions(portion.portions)}</strong></li>)}
         </ul>
       </article>
     ))}
@@ -76,30 +99,68 @@ function PlanView({ data }: { data: CurrentPlan }) {
 
 function SummaryView({ data }: { data: SummaryDay[] }) {
   if (!data.length) return emptyState()
-  return <div className="pro-section">
-    <p className="pro-muted">Porciones registradas y meta del plan de cada día.</p>
-    <ul className="pro-summary">
-      {data.map(day => <li key={day.date}>
-        <strong>{dateLabel(day.date)}</strong>
-        {day.hasData ? <span>{amount(day.totalRecorded)} registradas{day.hasPlan && day.totalGoal !== null ? ` · Meta ${amount(day.totalGoal)}` : ''}</span>
-          : <span className="pro-muted">Sin registro</span>}
-      </li>)}
+  // Escala común de porciones, no porcentaje de cumplimiento. No inferimos
+  // consumo/cero para días sin registro ni metas para planes sin objetivo.
+  const max = Math.max(1, ...data.flatMap(day => [
+    day.hasData ? day.totalRecorded : 0,
+    day.hasPlan && day.totalGoal !== null ? day.totalGoal : 0,
+  ]))
+  const registered = data.filter(day => day.hasData).length
+  return <div className="pro-section pro-summary-section">
+    <div className="pro-summary-overview">
+      <div>
+        <h3>Registros del período</h3>
+        <p className="pro-muted">Porciones y meta de cada día.</p>
+      </div>
+      <div className="pro-coverage">
+        <span className="pro-coverage-number">{registered}<small>/{data.length}</small></span>
+        <span>Días con registro</span>
+      </div>
+    </div>
+    <div className="pro-summary-legend" aria-label="Referencia de las barras">
+      <span><i className="pro-legend-recorded" aria-hidden="true" /> Registradas</span>
+      <span><i className="pro-legend-goal" aria-hidden="true" /> Meta</span>
+    </div>
+    <ul className="pro-summary" aria-label="Porciones por día">
+      {data.map(day => {
+        const goal = day.hasPlan && day.totalGoal !== null ? day.totalGoal : null
+        const recordedWidth = Math.max(0, Math.min(100, day.totalRecorded / max * 100))
+        const target = goal === null || goal <= 0 ? null : Math.max(.5, Math.min(99.5, goal / max * 100))
+        return <li key={day.date} className={!day.hasData ? 'pro-summary-missing' : undefined}>
+          <time dateTime={day.date} title={dateLabel(day.date)} className="pro-summary-day">{dayShort(day.date)}</time>
+          <div className="pro-summary-bar">
+            <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <rect className="pro-bar-track" x="0" y="2" width="100" height="6" rx="2" />
+              {day.hasData && recordedWidth > 0 && <rect className="pro-bar-recorded" x="0" y="2" width={recordedWidth} height="6" rx="2" />}
+              {target !== null && <>
+                <line className="pro-bar-target-outline" x1={target} x2={target} y1="0" y2="10" vectorEffect="non-scaling-stroke" />
+                <line className="pro-bar-target" x1={target} x2={target} y1="0" y2="10" vectorEffect="non-scaling-stroke" />
+              </>}
+            </svg>
+          </div>
+          <div className="pro-summary-values">
+            {day.hasData ? <strong>{amount(day.totalRecorded)} registrada{day.totalRecorded === 1 ? '' : 's'}</strong> : <span className="pro-muted">Sin registro</span>}
+            {goal !== null ? <small>Meta {amount(goal)}</small> : <small>{day.hasPlan ? 'Sin meta de porciones' : 'Sin plan ese día'}</small>}
+          </div>
+        </li>
+      })}
     </ul>
+    <p className="pro-summary-note">La barra muestra cantidades, no una evaluación del plan. Sin registro no significa cero.</p>
   </div>
 }
 
 function MealRecordsView({ data }: { data: MealRecord[] }) {
   if (!data.length) return emptyState()
   return <div className="pro-section">
-    <p className="pro-muted">Anotaciones originales y lo que quedó confirmado en el registro.</p>
+    <div className="pro-section-intro"><h3>Anotaciones de comidas</h3><p className="pro-muted">Texto original y alimentos confirmados en el registro.</p></div>
     {data.map((record, index) => <article className="pro-item" key={index}>
       <p className="pro-muted">{dateLabel(record.date)}</p>
       <h3>{record.meal}</h3>
-      {record.noteText && <div className="pro-note"><span className="pro-muted">Anotación</span><p>{record.noteText}</p></div>}
+      {record.noteText && <div className="pro-note"><span className="pro-note-label">Anotación original</span><p>{record.noteText}</p></div>}
       {record.items.length > 0 ? <ul className="pro-entries">
         {record.items.map((item, i) => <li key={i}>
           <strong>{item.food}</strong>
-          <span>{amount(item.quantity)} {item.unit ?? ''}{item.group ? ` · ${item.group}` : ''}{item.portions !== null ? ` · ${amount(item.portions)} porciones` : ''}</span>
+          <span>{amount(item.quantity)} {item.unit ?? ''}{item.group ? ` · ${item.group}` : ''}{item.portions !== null ? ` · ${portions(item.portions)}` : ''}</span>
           {item.userDefined && <small>Definido por el paciente</small>}
         </li>)}
       </ul> : <p className="pro-muted">No hay alimentos confirmados para esta anotación.</p>}
@@ -175,7 +236,11 @@ function PatientDetail({ token, initial, denied }: { token: string; initial: Pat
   const validRange = !!from && !!to && from >= link.recordsFrom && to <= today && to >= from && to <= moveDay(from, 6)
   const available = link.recordsFrom <= today
   return <section className="pro-card pro-detail" aria-label="Ficha del paciente">
-    <h2>{linkName(link)}</h2>
+    <header className="pro-detail-header">
+      <PatientAvatar link={link} />
+      <div><h2>{linkName(link)}</h2><p className="pro-muted">Información compartida</p></div>
+      <span className="pro-active-badge"><i aria-hidden="true" /> Vínculo activo</span>
+    </header>
     {!tabs.length && <p className="pro-muted">Todavía no comparte plan ni registros. El vínculo no da acceso a esa información.</p>}
     {tabs.length > 0 && <nav className="pro-tabs" aria-label="Información compartida">
       {tabs.map(t => <button type="button" key={t.tab} aria-pressed={tab === t.tab} onClick={() => setTab(t.tab)}>{t.label}</button>)}
@@ -294,13 +359,30 @@ export function ProfessionalDashboard({ token }: { token: string }) {
       : state.kind === 'unavailable' ? <section className="pro-card"><h2>Información no disponible</h2>
         <p className="pro-muted">No pudimos confirmar el acceso. Si cambió un permiso, los datos ya no se muestran.</p>
         <button className="pro-primary" type="button" onClick={reload}>Volver a intentar</button></section>
-      : <><ProfessionalTrialCard key={token} token={token} /><ProfessionalInvitePanel token={token} /><div className="pro-layout">
+      : <>
+      <div className="pro-workspace-tools">
+        <ProfessionalTrialCard key={token} token={token} />
+        <details className="pro-invite-disclosure">
+          <summary className="pro-invite-toggle"><span aria-hidden="true">+</span> Invitar paciente</summary>
+          <ProfessionalInvitePanel token={token} />
+        </details>
+      </div>
+      <div className="pro-layout">
         <section className="pro-card pro-patients" aria-label="Pacientes vinculados">
-          <h2>Tus pacientes</h2>
+          <header className="pro-list-header">
+            <h2>Tus pacientes</h2>
+            <span className="pro-list-count">{state.page.patients.length}{state.page.nextCursor !== null || previous.length > 0 ? ' en esta página' : ''}</span>
+          </header>
           {state.page.patients.length === 0 ? <p className="pro-muted">No hay pacientes vinculados en esta página.</p>
-            : <ul>
-              {state.page.patients.map(link => <li key={link.consentId}><button type="button" aria-pressed={selected?.consentId === link.consentId}
-                onClick={() => setSelected(link)}>{linkName(link)}</button></li>)}
+            : <ul className="pro-patient-list">
+              {state.page.patients.map((link, index) => <li key={link.consentId}>
+                <button type="button" className="pro-patient-button" aria-label={linkName(link)} aria-describedby={`pro-shared-${index}`} aria-pressed={selected?.consentId === link.consentId}
+                  onClick={() => setSelected(link)}>
+                  <PatientAvatar link={link} />
+                  <span className="pro-patient-info"><strong>{linkName(link)}</strong><small id={`pro-shared-${index}`}>{sharedLabel(link)}</small></span>
+                  <span className="pro-patient-arrow" aria-hidden="true">›</span>
+                </button>
+              </li>)}
             </ul>}
           <div className="pro-pagination">
             {previous.length > 0 && <button type="button" onClick={() => paginate(previous.at(-1)!, true)}>Anterior</button>}
@@ -308,7 +390,10 @@ export function ProfessionalDashboard({ token }: { token: string }) {
           </div>
         </section>
         {selected ? <PatientDetail key={selected.consentId} token={token} initial={selected} denied={denied} />
-          : <section className="pro-card"><h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona para consultar lo que comparte.</p></section>}
+          : <section className="pro-card pro-empty-detail" aria-label="Ficha del paciente">
+              <span className="pro-empty-miga" aria-hidden="true"><i /><i /><i /></span>
+              <h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona para consultar lo que comparte.</p>
+            </section>}
       </div></>}
   </section>
 }

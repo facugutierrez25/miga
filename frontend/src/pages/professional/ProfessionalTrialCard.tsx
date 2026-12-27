@@ -68,10 +68,16 @@ export default function ProfessionalTrialCard({ token }: { token: string }) {
     }
   }, [token])
 
-  if (!trial) return <section className="pro-card pro-trial" aria-label="Estado de tu cuenta">
+  if (!trial) return <section className="pro-trial pro-trial-status" aria-label="Estado de tu cuenta">
     <p role="status" className="pro-muted">{unavailable ? 'No pudimos consultar el estado de tu cuenta.' : 'Consultando el estado de tu cuenta…'}</p>
   </section>
-  return <section className="pro-card pro-trial" aria-label="Estado de tu cuenta">
+  return <details className="pro-trial pro-trial-disclosure" aria-label="Estado de tu cuenta">
+    <summary>
+      <span className="pro-trial-badge">{trial.state === 'BETA_INDEFINITE' ? 'Beta gratuita' :
+        trial.state === 'TRIAL_ACTIVE' ? 'Prueba activa' : 'Prueba finalizada'}</span>
+      <span className="pro-trial-label">Tu cuenta</span>
+      <span className="pro-trial-chevron" aria-hidden="true">⌄</span>
+    </summary>
     <div className="pro-trial-copy">
       <h2>Tu cuenta profesional</h2>
       {trial.state === 'BETA_INDEFINITE'
@@ -80,7 +86,5 @@ export default function ProfessionalTrialCard({ token }: { token: string }) {
           ? <p className="pro-muted">Tenés una prueba gratuita hasta el <strong>{dateLabel(trial.endsAt)}</strong>.</p>
           : <p className="pro-muted">Tu período de prueba finalizó. No se realizó ningún cobro automático.</p>}
     </div>
-    <span className="pro-trial-badge">{trial.state === 'BETA_INDEFINITE' ? 'Beta gratuita' :
-      trial.state === 'TRIAL_ACTIVE' ? 'Prueba activa' : 'Prueba finalizada'}</span>
-  </section>
+  </details>
 }
