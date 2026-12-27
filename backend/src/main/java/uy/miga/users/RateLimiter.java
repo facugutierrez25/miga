@@ -43,6 +43,7 @@ public class RateLimiter {
     private final BucketStore resetEmail;
     private final BucketStore resetRequest;
     private final BucketStore resetConsume;
+    private final BucketStore activity;
 
     public RateLimiter(Props props) {
         this.props = props;
@@ -53,6 +54,7 @@ public class RateLimiter {
         resetRequest = new BucketStore(props.resendPerHour(), Duration.ofHours(1), props.maxBuckets());
         resetConsume = new BucketStore(props.loginPerMinute(), Duration.ofMinutes(1), props.maxBuckets());
         resetEmail = new BucketStore(3, Duration.ofHours(1), props.maxBuckets());
+        activity = new BucketStore(6, Duration.ofMinutes(1), props.maxBuckets());
         email = new BucketStore(10, Duration.ofMinutes(15), props.maxBuckets());
     }
 
@@ -70,6 +72,8 @@ public class RateLimiter {
             default -> 0;
         };
     }
+
+    public boolean allowDailyActivity(long userId) { return !props.enabled() || activity.consume(Long.toString(userId)); }
 
     boolean allowResetEmail(String value) { return !props.enabled() || resetEmail.consume(value.strip().toLowerCase(Locale.ROOT)); }
 
