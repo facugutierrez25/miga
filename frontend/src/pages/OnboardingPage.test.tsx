@@ -62,3 +62,16 @@ test('permite cargar una sola comida y no envía las comidas ocultas', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Cargar porciones' }))
   expect(JSON.parse(screen.getByTestId('plan-draft').textContent!)).toEqual([{ name: 'Desayuno', suggestedTime: null }])
 })
+
+test('permite abrir el importador sin transportar contenido en el historial', () => {
+  function ImportTarget() {
+    const { state } = useLocation()
+    return <pre>{JSON.stringify(state)}</pre>
+  }
+  render(<MemoryRouter initialEntries={['/onboarding']}><Routes>
+    <Route path="/onboarding" element={<OnboardingPage />} />
+    <Route path="/mi-plan" element={<ImportTarget />} />
+  </Routes></MemoryRouter>)
+  fireEvent.click(screen.getByRole('button', { name: 'Importar plan desde texto' }))
+  expect(screen.getByText('{"importPlan":true}')).toBeVisible()
+})

@@ -308,3 +308,81 @@ test('no intenta guardar un plan vacío al editar la única comida', async () =>
   expect(screen.queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
 })
+
+test('importa desde texto, revisa, y guarda solo comidas confirmadas con versión actual', async () => {
+  setup()
+  mockSaveMyPlan.mockResolvedValue({ ...planWithGroups, version: 5 })
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde texto' }))
+  fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: 'Comida: Almuerzo | 13:00\n200 g pollo' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
+  expect(screen.getByText(/Línea 2/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Confirmar y reemplazar comidas' })).not.toBeInTheDocument()
+  expect(mockSaveMyPlan).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: 'Comida: Almuerzo | 13:00\n2 proteínas\n0,5 CER' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
+  expect(screen.getByRole('region', { name: 'Vista previa del plan' })).toHaveTextContent('2 Proteínas · 0,5 Cereales')
+  expect(mockSaveMyPlan).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y reemplazar comidas' }))
+  await waitFor(() => expect(mockSaveMyPlan).toHaveBeenCalledWith('tok', {
+    clientVersion: 4,
+    meals: [expect.objectContaining({ name: 'Almuerzo', displayOrder: 1, suggestedTime: '13:00:00',
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      portions: expect.arrayContaining([{ foodGroupAbbr: 'PRO', portions: 2 }, { foodGroupAbbr: 'CER', portions: 0.5 }]) })],
+  }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+})
+
+test('cancelar un importador con texto requiere confirmación y no escribe', async () => {
+  setup()
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde texto' }))
+  fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: 'Comida: Cena\n1 PRO' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }))
+  expect(mockSaveMyPlan).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Editar Desayuno' })).toBeInTheDocument()
+})
+
+test('el importador conserva texto y permite reintentar si el guardado falla', async () => {
+  setup()
+  mockSaveMyPlan.mockRejectedValueOnce(new Error('error de conexión'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde texto' }))
+  const source = 'Comida: Cena\n1 PRO'
+  fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: source } })
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y reemplazar comidas' }))
+  expect(await screen.findByText('No se pudo guardar el plan. Intentá de nuevo.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Confirmar y reemplazar comidas' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Editar texto' }))
+  expect(screen.getByLabelText('Texto de tu plan')).toHaveValue(source)
+})
+
+test('conflicto de importación conserva texto, exige recargar y revisar de nuevo', async () => {
+  setup()
+  mockSaveMyPlan.mockRejectedValueOnce(new plansApi.PlanConflictError())
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde texto' }))
+  const source = 'Comida: Cena\n1 PRO'
+  fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: source } })
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y reemplazar comidas' }))
+  expect(await screen.findByRole('button', { name: 'Recargar plan' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Confirmar y reemplazar comidas' })).toBeDisabled()
+  mockGetMyPlan.mockResolvedValue({ ...planWithGroups, version: 5 })
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar plan' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Revisar plan' })).toBeEnabled())
+  expect(screen.getByLabelText('Texto de tu plan')).toHaveValue(source)
+  expect(mockSaveMyPlan).toHaveBeenCalledTimes(1)
+  mockSaveMyPlan.mockResolvedValue({ ...planWithGroups, version: 6 })
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar y reemplazar comidas' }))
+  await waitFor(() => expect(mockSaveMyPlan).toHaveBeenLastCalledWith('tok', expect.objectContaining({ clientVersion: 5 })))
+})
+
+test('desde onboarding abre el importador para crear un plan nuevo', async () => {
+  mockGetMyPlan.mockRejectedValue(new Error('sin-plan'))
+  render(<MemoryRouter initialEntries={[{ pathname: '/mi-plan', state: { importPlan: true } }]}><MyPlanPage /></MemoryRouter>)
+  expect(await screen.findByRole('dialog', { name: 'Importar plan desde texto' })).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: 'Comida: Cena\n1 PRO' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
+  expect(screen.getByRole('button', { name: 'Confirmar y guardar plan' })).toBeEnabled()
+  expect(mockSaveMyPlan).not.toHaveBeenCalled()
+})
