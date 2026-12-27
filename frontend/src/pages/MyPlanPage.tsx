@@ -226,6 +226,13 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   const [planDetail, setPlanDetail] = useState<PlanSummaryDto | null>(null)
   const [planVersion, setPlanVersion] = useState<number | undefined>(initialPlan?.version)
   const [confirmed, setConfirmed] = useState(false)
+  const [proposalNotice, setProposalNotice] = useState(false)
+  const recheckProposalPlan = useCallback(() => {
+    setConfirmed(false)
+    setProposalNotice(true)
+    retry()
+    if (token) getPlanHistory(token).then(setPlanHistory).catch(() => {})
+  }, [retry, token])
   const [goToToday, setGoToToday] = useState(false)
   useEffect(() => {
     if (goToToday && !confirming) navigate('/hoy', { replace: true })
@@ -365,12 +372,14 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
       </header>
 
       <div className="mi-plan-body" aria-busy={confirming || rulesBusy || proposalBusy}>
+        {proposalNotice && <p className="plan-hint" role="status">No pudimos confirmar el resultado de la propuesta. Volvemos a consultar tu plan antes de seguir.</p>}
         {dataRouter && sheetIndex === null && !importOpen && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy || proposalBusy} />}
         {tab === 'resumen' && !loading && !loadError && <>
           {PatientProposals && token && !hasChanges && !rulesDirty && !sheetDirty && !confirming &&
             !rulesBusy && sheetIndex === null && !importOpen && !fromWizard &&
             <Suspense fallback={null}><PatientProposals key={token} token={token}
-              onBusyChange={setProposalBusy} onAccepted={() => {
+              onBusyChange={setProposalBusy} onRecheck={recheckProposalPlan} onAccepted={() => {
+                setProposalNotice(false)
                 setConfirmed(true)
                 retry()
                 getPlanHistory(token).then(setPlanHistory).catch(() => {})

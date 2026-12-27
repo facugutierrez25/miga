@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import ProfessionalProposalComposer from './ProfessionalProposalComposer'
 import PatientProposals from '../plan/PatientProposals'
@@ -13,10 +13,12 @@ const fixture: ProposalDetail = {
 let detail: ProposalDetail
 let pending: boolean
 let deny: boolean
+let acceptance: ((init: RequestInit | undefined) => Promise<Response>) | null
 const fetchMock = vi.fn((input: unknown, init?: RequestInit) => {
   const url = String(input)
   if (url.endsWith('/patients/9/consents/7/proposals')) return Promise.resolve(new Response(null,{status:202}))
   if (url.endsWith('/proposals/42/accept') || url.endsWith('/proposals/42/reject')) {
+    if (url.endsWith('/accept') && acceptance) return acceptance(init)
     pending = false
     return Promise.resolve(new Response(null,{status:204}))
   }
@@ -31,7 +33,7 @@ const fetchMock = vi.fn((input: unknown, init?: RequestInit) => {
 })
 
 beforeEach(() => {
-  detail = fixture; pending = true; deny = false
+  detail = fixture; pending = true; deny = false; acceptance = null
   fetchMock.mockClear()
   vi.stubGlobal('fetch',fetchMock)
 })
@@ -75,7 +77,7 @@ test('invalid portions and hiding the form do not send or retain a draft', () =>
 
 test('patient previews and confirms explicitly before applying the plan', async () => {
   const accepted = vi.fn(), busy = vi.fn()
-  render(<PatientProposals token="synthetic" onAccepted={accepted} onBusyChange={busy}/>)
+  render(<PatientProposals token="synthetic" onAccepted={accepted} onBusyChange={busy} onRecheck={vi.fn()}/>)
   fireEvent.click(await screen.findByRole('button',{name:/Nutricionista sintético/}))
   expect(await screen.findByText('Desayuno propuesto')).toBeInTheDocument()
   expect(screen.getByText('1,5 porciones')).toBeInTheDocument()
@@ -92,7 +94,7 @@ test('patient previews and confirms explicitly before applying the plan', async 
 test('blocked today may still reject without changing plan', async () => {
   detail={...fixture,canAccept:false,blockedReason:'RECORDED_TODAY'}
   const accepted=vi.fn()
-  render(<PatientProposals token="synthetic" onAccepted={accepted} onBusyChange={vi.fn()}/>)
+  render(<PatientProposals token="synthetic" onAccepted={accepted} onBusyChange={vi.fn()} onRecheck={vi.fn()}/>)
   fireEvent.click(await screen.findByRole('button',{name:/Nutricionista sintético/}))
   expect(await screen.findByText(/Ya registraste comidas hoy/)).toBeInTheDocument()
   expect(screen.getByRole('button',{name:'Aceptar propuesta'})).toBeDisabled()
@@ -104,7 +106,7 @@ test('blocked today may still reject without changing plan', async () => {
 
 test('revalidation and page hide clear proposals and their confirmation', async () => {
   const busy=vi.fn()
-  render(<PatientProposals token="synthetic" onAccepted={vi.fn()} onBusyChange={busy}/>)
+  render(<PatientProposals token="synthetic" onAccepted={vi.fn()} onBusyChange={busy} onRecheck={vi.fn()}/>)
   fireEvent.click(await screen.findByRole('button',{name:/Nutricionista sintético/}))
   expect(await screen.findByText('Desayuno propuesto')).toBeInTheDocument()
   fireEvent.click(screen.getByLabelText(/Revisé la propuesta/))
@@ -115,4 +117,42 @@ test('revalidation and page hide clear proposals and their confirmation', async 
   fireEvent.click(await screen.findByRole('button',{name:/Nutricionista sintético/}))
   await waitFor(()=>expect(screen.queryByText('Desayuno propuesto')).not.toBeInTheDocument())
   expect(screen.queryByRole('button',{name:'Aceptar propuesta'})).not.toBeInTheDocument()
+})
+
+test('an interrupted acceptance reloads the actual plan on return without reporting success or resending', async () => {
+  const accepted=vi.fn(), recheck=vi.fn(), busy=vi.fn()
+  let fail: ((error: Error) => void) | null = null
+  acceptance = () => new Promise<Response>((_resolve,reject) => { fail=reject })
+  render(<PatientProposals token="synthetic" onAccepted={accepted} onBusyChange={busy} onRecheck={recheck}/>)
+  fireEvent.click(await screen.findByRole('button',{name:/Nutricionista sintético/}))
+  expect(await screen.findByText('Desayuno propuesto')).toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText(/Revisé la propuesta/))
+  fireEvent.click(screen.getByRole('button',{name:'Aceptar propuesta'}))
+  expect(busy).toHaveBeenLastCalledWith(true)
+  fireEvent(window,new Event('pagehide'))
+  expect(screen.queryByText('Desayuno propuesto')).not.toBeInTheDocument()
+  expect(busy).toHaveBeenLastCalledWith(true)
+  await act(async () => { fail!(new Error('request aborted')) })
+  expect(recheck).not.toHaveBeenCalled()
+  fireEvent(window,new Event('pageshow'))
+  expect(recheck).toHaveBeenCalledTimes(1)
+  expect(busy).toHaveBeenLastCalledWith(false)
+  expect(accepted).not.toHaveBeenCalled()
+  expect(fetchMock.mock.calls.filter(c=>String(c[0]).endsWith('/accept'))).toHaveLength(1)
+  fireEvent(window,new Event('focus'))
+  expect(recheck).toHaveBeenCalledTimes(1)
+})
+
+test('an acceptance whose response is lost while visible requests a refresh instead of false success', async () => {
+  const accepted=vi.fn(), recheck=vi.fn(), busy=vi.fn()
+  acceptance = () => Promise.reject(new Error('timeout'))
+  render(<PatientProposals token="synthetic" onAccepted={accepted} onBusyChange={busy} onRecheck={recheck}/>)
+  fireEvent.click(await screen.findByRole('button',{name:/Nutricionista sintético/}))
+  expect(await screen.findByText('Desayuno propuesto')).toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText(/Revisé la propuesta/))
+  fireEvent.click(screen.getByRole('button',{name:'Aceptar propuesta'}))
+  await waitFor(()=>expect(recheck).toHaveBeenCalledTimes(1))
+  expect(accepted).not.toHaveBeenCalled()
+  expect(busy).toHaveBeenLastCalledWith(false)
+  expect(fetchMock.mock.calls.filter(c=>String(c[0]).endsWith('/accept'))).toHaveLength(1)
 })

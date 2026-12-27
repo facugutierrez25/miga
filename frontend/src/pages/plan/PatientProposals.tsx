@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { listProposals, previewProposal, acceptProposal, rejectProposal, ProposalError,
   PROPOSAL_GROUPS, PROPOSAL_DAYS, type ProposalSummary, type ProposalDetail } from '../../api/proposals'
@@ -14,8 +14,8 @@ function date(iso: string) {
   return new Date(iso).toLocaleDateString('es-UY', { day: 'numeric', month: 'short', timeZone: 'America/Montevideo' })
 }
 
-export default function PatientProposals({ token, onAccepted, onBusyChange }: {
-  token: string; onAccepted: () => void; onBusyChange: (busy: boolean) => void
+export default function PatientProposals({ token, onAccepted, onRecheck, onBusyChange }: {
+  token: string; onAccepted: () => void; onRecheck: () => void; onBusyChange: (busy: boolean) => void
 }) {
   const [rows, setRows] = useState<ProposalSummary[]>([])
   const [after, setAfter] = useState(0)
@@ -30,6 +30,15 @@ export default function PatientProposals({ token, onAccepted, onBusyChange }: {
   const mutation = useRef<AbortController | null>(null)
   const read = useRef<AbortController | null>(null)
   const hidden = useRef(!visible)
+  // Una aceptación interrumpida puede terminar en el servidor aunque el fetch
+  // se cancele. No declarar éxito ni reenviar: consultar el plan real primero.
+  const needsPlanRecheck = useRef(false)
+  const refreshAfterUncertain = useCallback(() => {
+    if (!needsPlanRecheck.current || hidden.current || mutation.current) return false
+    needsPlanRecheck.current = false
+    onRecheck()
+    return true
+  }, [onRecheck])
 
   useEffect(() => {
     function hide() {
@@ -39,11 +48,15 @@ export default function PatientProposals({ token, onAccepted, onBusyChange }: {
         setVisible(false); setRows([]); setSelected(null); setDetail(null)
         setConfirmed(false); setMessage(''); setBusy(false); setAfter(0)
       })
-      onBusyChange(false)
+      // Mantener bloqueada la edición del plan si se interrumpió una aceptación.
+      // Al volver se espera el cierre del request y se recarga el plan real.
+      if (!needsPlanRecheck.current) onBusyChange(false)
     }
     function show() {
       if (document.visibilityState === 'hidden') return
       hidden.current = false
+      if (refreshAfterUncertain()) onBusyChange(false)
+      else if (needsPlanRecheck.current) setBusy(true)
       setVisible(true); setRevision(n => n+1)
     }
     const visibility = () => document.visibilityState === 'hidden' ? hide() : show()
@@ -57,7 +70,7 @@ export default function PatientProposals({ token, onAccepted, onBusyChange }: {
       window.removeEventListener('pagehide', hide); window.removeEventListener('blur', hide)
       window.removeEventListener('pageshow', show); window.removeEventListener('focus', show)
     }
-  }, [token, onBusyChange])
+  }, [token, onBusyChange, refreshAfterUncertain])
 
   useEffect(() => {
     if (!visible || busy) return
@@ -109,11 +122,13 @@ export default function PatientProposals({ token, onAccepted, onBusyChange }: {
     read.current?.abort()
     const c = new AbortController()
     mutation.current = c
+    if (accept) needsPlanRecheck.current = true
     setBusy(true); setMessage(''); onBusyChange(true)
     try {
       if (accept) await acceptProposal(token,id,c.signal)
       else await rejectProposal(token,id,c.signal)
       if (!c.signal.aborted && !hidden.current) {
+        if (accept) needsPlanRecheck.current = false
         setRows(items => items.filter(item => item.id !== id))
         setSelected(null); setDetail(null); setConfirmed(false)
         setMessage(accept ? 'Plan aceptado.' : 'Propuesta rechazada. Tu plan no cambió.')
@@ -128,7 +143,12 @@ export default function PatientProposals({ token, onAccepted, onBusyChange }: {
       }
     } finally {
       if (mutation.current === c) {
-        mutation.current = null; setBusy(false); onBusyChange(false)
+        mutation.current = null
+        // Si sigue oculta, conservar la marca hasta focus/pageshow. Si ya volvió,
+        // el finally de acceptProposal invalidó la caché y ahora sí podemos recargar.
+        refreshAfterUncertain()
+        setBusy(false)
+        if (!needsPlanRecheck.current) onBusyChange(false)
       }
     }
   }
