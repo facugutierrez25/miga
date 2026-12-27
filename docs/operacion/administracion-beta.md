@@ -19,3 +19,7 @@ Un operador con acceso autorizado a la consola del servicio puede agregar o quit
    ```
 
 La revocación no borra datos ni cambia la membresía. El acceso a la consola es un privilegio de infraestructura existente, no parte del panel de Miga. Las operaciones deben ser autorizadas, registradas de forma privada y verificadas; nunca conceder permisos a alguien por una solicitud anónima.
+
+## Activación controlada del panel
+
+Tras validar V49 y conceder la capacidad a la cuenta autorizada, se puede habilitar únicamente el panel con `PROFESSIONALS_ENABLED=true` y `PROFESSIONAL_ACCREDITATION_ENABLED=true` en el backend. Mantener `PROFESSIONAL_BETA_ADMISSION_ENABLED=false`: permite operar el panel y preparar enlaces, pero no canjearlos ni aprobar nuevas acreditaciones. El build de producción incluye las rutas; ninguna variable del frontend concede permisos. Para rollback de visibilidad, volver los dos primeros parámetros a `false`; el permiso puede revocarse por consola. Nunca habilitar admisión como efecto de publicar el panel.
