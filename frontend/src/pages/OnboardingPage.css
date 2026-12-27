@@ -219,12 +219,12 @@
   font-family: var(--font-body);
   font-size: 16px;
   padding: 0 14px;
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 
 .ob-meal-row__name:focus {
   border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .ob-meal-row__name::placeholder {
@@ -232,7 +232,7 @@
 }
 
 .ob-meal-row__time {
-  width: 110px;
+  width: 140px;
   min-height: 48px;
   border-radius: var(--radius-control);
   border: 1.5px solid var(--control-border);
@@ -241,13 +241,13 @@
   font-family: var(--font-body);
   font-size: 16px;
   padding: 0 10px;
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
   flex-shrink: 0;
 }
 
 .ob-meal-row__time:focus {
   border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 /* Preview de comidas en step 4 */

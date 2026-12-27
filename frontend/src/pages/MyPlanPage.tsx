@@ -392,7 +392,9 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
           <>
             <section className="plan-section" aria-labelledby="plan-meals-title">
               <h2 id="plan-meals-title">Tus comidas</h2>
-              <p className="plan-hint">Tocá una comida para editarla.</p>
+              <p className="plan-hint">{fromWizard
+                ? 'Tocá cada comida para cargar las porciones de tu plan. Cuando termines, elegí Listo, ir a Hoy.'
+                : 'Tocá una comida para editarla.'}</p>
               <div className="meal-list">
                 {meals.map((meal, i) => {
                   const mealGroups = groups.filter(g => meal.portions[g.id] > 0)
