@@ -36,6 +36,19 @@ public class ProfessionalIdentityService {
             Role.valueOf(rs.getString("role")), rs.getBoolean("email_verified")), firstId, secondId);
     }
 
+
+    /** Cambio de rol bajo el lock del usuario; nunca asigna ADMIN. La versión
+     * evita que una escritura JPA de perfil anterior deshaga la asignación. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean changeProfessionalRole(long id, Role expected, Role next) {
+        if (!((expected == Role.PATIENT && next == Role.NUTRITIONIST) ||
+              (expected == Role.NUTRITIONIST && next == Role.PATIENT))) {
+            throw new IllegalArgumentException("Cambio de rol no permitido");
+        }
+        return jdbc.update("update users set role = ?, version = version + 1 where id = ? and role = ? and email_verified",
+            next.name(), id, expected.name()) == 1;
+    }
+
     // Solo nombres de pacientes ya autorizados por el módulo profesional.
     @Transactional(propagation = Propagation.MANDATORY)
     public Map<Long, PatientName> minimumPatientNames(List<Long> patientIds) {
@@ -58,15 +71,15 @@ public class ProfessionalIdentityService {
         if (ids.isEmpty()) return Map.of();
         if (ids.size() > 50) throw new IllegalArgumentException("Demasiados profesionales");
         String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
-        var rows = jdbc.query("select id, first_name, last_name, email, role, email_verified from users where id in (" +
-            placeholders + ")", (rs, n) -> new ProfessionalName(rs.getLong(1), rs.getString(2), rs.getString(3),
-            rs.getString(4), "NUTRITIONIST".equals(rs.getString(5)) && rs.getBoolean(6)), ids.toArray());
+        var rows = jdbc.query("select id, email, role, email_verified from users where id in (" +
+            placeholders + ")", (rs, n) -> new ProfessionalName(rs.getLong(1), rs.getString(2),
+            "NUTRITIONIST".equals(rs.getString(3)) && rs.getBoolean(4)), ids.toArray());
         Map<Long, ProfessionalName> names = new HashMap<>();
         rows.forEach(row -> names.put(row.id(), row));
         return Map.copyOf(names);
     }
 
-    public record ProfessionalName(long id, String firstName, String lastName, String email, boolean identityVerified) {
+    public record ProfessionalName(long id, String email, boolean identityVerified) {
         @Override public String toString() { return "ProfessionalName[redacted]"; }
     }
 

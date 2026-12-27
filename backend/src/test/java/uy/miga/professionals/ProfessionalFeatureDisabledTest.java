@@ -19,6 +19,7 @@ class ProfessionalFeatureDisabledTest {
         assertThat(context.getBeansOfType(ProfessionalAccessService.class)).isEmpty();
         assertThat(context.getBeansOfType(ProfessionalReadController.class)).isEmpty();
         assertThat(context.getBeansOfType(ProfessionalLinkController.class)).isEmpty();
+        assertThat(context.getBeansOfType(ProfessionalAccreditationController.class)).isEmpty();
         assertThat(requestMappingHandlerMapping.getHandlerMethods().keySet()).noneMatch(
             mapping -> mapping.getPatternValues().stream().anyMatch(path -> path.startsWith("/api/v1/professional")));
     }

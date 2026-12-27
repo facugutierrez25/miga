@@ -117,8 +117,9 @@ class ProfessionalAccessService {
             !invitation.expiresAt().isAfter(OffsetDateTime.now(clock)) || professional.id() == patientId ||
             activeConsent(professional.id(), patientId)) throw invalid();
         var name = identities.professionalNames(List.of(professional.id())).get(professional.id());
-        if (name == null || !name.identityVerified()) throw invalid();
-        return new InvitationPreview(displayName(name), name.email(), CONSENT_VERSION, invitation.expiresAt(),
+        String legalName = accreditedNames(List.of(professional.id())).get(professional.id());
+        if (name == null || !name.identityVerified() || legalName == null) throw invalid();
+        return new InvitationPreview(legalName, name.email(), CONSENT_VERSION, invitation.expiresAt(),
             LocalDate.now(clock).plusDays(1));
     }
 
@@ -141,6 +142,7 @@ class ProfessionalAccessService {
         List<Consent> page = rows.subList(0, Math.min(limit, rows.size()));
         var ids = page.stream().map(Consent::professionalId).distinct().toList();
         var names = identities.professionalNames(ids);
+        var legalNames = accreditedNames(ids);
         java.util.Set<Long> verifiedProfiles = new java.util.HashSet<>();
         if (!ids.isEmpty()) {
             String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
@@ -150,17 +152,22 @@ class ProfessionalAccessService {
         }
         var links = page.stream().map(c -> {
             var name = names.get(c.professionalId());
-            return new MyProfessionalLink(c.id(), name == null ? "Profesional" : displayName(name),
-                name != null && name.identityVerified() && verifiedProfiles.contains(c.professionalId()),
+            return new MyProfessionalLink(c.id(), legalNames.getOrDefault(c.professionalId(), "Profesional"),
+                name != null && name.identityVerified() && legalNames.containsKey(c.professionalId()) && verifiedProfiles.contains(c.professionalId()),
                 c.choices(), c.summaryFrom());
         }).toList();
         return new MyProfessionalPage(links, more ? page.getLast().id() : null);
     }
 
-    private static String displayName(ProfessionalIdentityService.ProfessionalName name) {
-        String fullName = ((name.firstName() == null ? "" : name.firstName()) + " " +
-            (name.lastName() == null ? "" : name.lastName())).strip();
-        return fullName.isBlank() ? name.email() : fullName;
+    // El nombre acreditado es independiente del nombre editable del perfil de paciente.
+    // No usar un email/nombre de cuenta como sustituto si falta la acreditación.
+    private java.util.Map<Long,String> accreditedNames(List<Long> ids) {
+        if (ids.isEmpty()) return java.util.Map.of();
+        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        java.util.Map<Long,String> names = new java.util.HashMap<>();
+        jdbc.query("select user_id,legal_name from professional_accreditations where status in ('APPROVED','SUSPENDED') and user_id in (" +
+            placeholders + ")", rs -> { names.put(rs.getLong(1), rs.getString(2)); }, ids.toArray());
+        return java.util.Map.copyOf(names);
     }
 
     @Transactional

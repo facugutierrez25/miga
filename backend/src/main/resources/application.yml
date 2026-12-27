@@ -54,6 +54,7 @@ app:
   # Rutas profesionales aisladas; deshabilitadas hasta revisión y aprobación.
   professionals:
     enabled: false
+    accreditation-enabled: false
   email-outbox:
     lease-ms: ${EMAIL_OUTBOX_LEASE_MS:300000}
   rate-limit:

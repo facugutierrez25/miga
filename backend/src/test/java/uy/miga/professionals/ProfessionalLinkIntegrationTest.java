@@ -80,8 +80,13 @@ class ProfessionalLinkIntegrationTest {
             insert into users(email,password_hash,role,email_verified,first_name,last_name)
             values (?,?,?,true,?,?) returning id
             """, Long.class, address, encoder.encode(PASSWORD), role, first, last);
-        if ("NUTRITIONIST".equals(role)) jdbc.update(
-            "insert into professional_profiles(user_id,status,verified_at) values (?,'VERIFIED',?)", id, OffsetDateTime.now(clock));
+        if ("NUTRITIONIST".equals(role)) {
+            jdbc.update("insert into professional_profiles(user_id,status,verified_at) values (?,'VERIFIED',?)", id, OffsetDateTime.now(clock));
+            jdbc.update("""
+                insert into professional_accreditations(user_id,legal_name,registration_number,status,revision,submitted_at,reviewed_at)
+                values (?,?,?,'APPROVED',2,?,?)
+                """, id, first + " " + last, "TEST" + id, OffsetDateTime.now(clock), OffsetDateTime.now(clock));
+        }
         var result = mvc.perform(post("/api/v1/users/login").contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(Map.of("email",address,"password",PASSWORD))))
             .andExpect(status().isOk()).andReturn();
