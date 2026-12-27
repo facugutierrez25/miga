@@ -350,6 +350,38 @@
   color: var(--ink);
 }
 
+/* Vista previa: solo se comparte lo que el paciente ve y decide enviar. */
+.semana-dialog__resumen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.semana-dialog__resumen label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.semana-dialog__resumen textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  border-radius: var(--radius-control);
+  padding: var(--s2);
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.semana-dialog__principal:disabled,
+.semana-dialog__secundario:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
 @keyframes semana-scrim-in { from { opacity: 0; } }
 @keyframes semana-sheet-in { from { transform: translateY(24px); opacity: 0; } }
 

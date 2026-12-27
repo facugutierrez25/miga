@@ -1,4 +1,5 @@
 import MealSheet from './plan/MealSheet'
+import PlanImportSheet from './plan/PlanImportSheet'
 import Skeleton, { LoadingSkeleton } from '../components/Skeleton'
 import { groupColor } from '../groupColors'
 import { useContext, useCallback, useEffect, useRef, useState } from 'react'
@@ -228,6 +229,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
   const [sheetIndex, setSheetIndex] = useState<number | null>(null)
+  const [importOpen, setImportOpen] = useState(() => !!(location.state as { importPlan?: boolean } | null)?.importPlan)
   const [showHistory, setShowHistory] = useState(false)
   const [showTotals, setShowTotals] = useState(false)
   const [loadedPlan, setLoadedPlan] = useState(initialPlan)
@@ -304,6 +306,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
       setPlanVersion(dto.version)
       if (token) getPlanHistory(token).then(setPlanHistory).catch(() => {})
       setSheetIndex(null)
+      setImportOpen(false)
       setSheetDirty(false)
       setConfirmed(true)
       setGoToToday(goToToday)
@@ -328,6 +331,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   async function reloadPlan() {
     if (!token) return
     setConflict(false)
+    setError(null)
     setReloading(true)
     try {
       const dto = await getMyPlan(token)
@@ -336,8 +340,9 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
       setMeals(planToLocal(dto))
       setPlanVersion(dto.version)
       setSheetIndex(null)
-      setSheetDirty(false)
+      if (!importOpen) setSheetDirty(false)
     } catch {
+      if (importOpen) setConflict(true)
       setError('No se pudo recargar el plan.')
     } finally {
       setReloading(false)
@@ -356,7 +361,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
       </header>
 
       <div className="mi-plan-body" aria-busy={confirming || rulesBusy}>
-        {dataRouter && sheetIndex === null && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy} />}
+        {dataRouter && sheetIndex === null && !importOpen && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy} />}
         {tab === 'resumen' && !loading && !loadError && <>
           <p className="plan-updated">{savedPlan?.createdAt ? `Actualizado el ${formatDate(savedPlan.createdAt)}` : savedPlan ? 'Fecha de carga no disponible' : 'Todavía no tenés un plan'}</p>
 
@@ -419,6 +424,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
                   </button>
                 })}
                 <button className="btn-agregar" onClick={addMeal}><span aria-hidden="true">+</span> Agregar comida</button>
+                {!hasChanges && !rulesDirty && !conflict && <button className="btn-agregar" onClick={() => { setImportOpen(true); setError(null); setConfirmed(false) }}>Importar plan desde texto</button>}
               </div>
             </section>
             {fromWizard && <button className="btn-confirmar" onClick={() => confirmPlan(meals, true)}>Listo, ir a Hoy</button>}
@@ -453,9 +459,9 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
                 </div>
               </section>
             </>}
-            {error && sheetIndex === null && <p className="plan-error" role="alert">{error}</p>}
+            {error && sheetIndex === null && !importOpen && <p className="plan-error" role="alert">{error}</p>}
 
-            {conflict && sheetIndex === null && (
+            {conflict && sheetIndex === null && !importOpen && (
               <div className="plan-conflicto" role="alert">
                 <p>El plan fue modificado en otro dispositivo. Recargá para ver la versión actual.</p>
                 <button className="btn-recargar" onClick={reloadPlan}>Recargar plan</button>
@@ -492,6 +498,15 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
         )}
         </fieldset>
       </div>
+      {importOpen && !loading && !loadError && !hasChanges && <PlanImportSheet
+        groups={groups} replacing={!!savedPlan} busy={confirming || reloading}
+        error={error} conflict={conflict} onReload={reloadPlan}
+        onDirtyChange={setSheetDirty}
+        onClose={() => { setImportOpen(false); setSheetDirty(false); setError(null) }}
+        onSave={next => confirmPlan(next)}
+      >
+        {dataRouter && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy} />}
+      </PlanImportSheet>}
       {sheetIndex !== null && <MealSheet
         meal={meals[sheetIndex] ?? { name: '', time: '', portions: emptyPortions(groups) }}
         groups={groups} isNew={sheetIndex === meals.length} canDelete={meals.length > 1} busy={confirming || reloading}
