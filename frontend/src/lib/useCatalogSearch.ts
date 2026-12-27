@@ -6,6 +6,7 @@ export function useCatalogSearch(token: string, query: string) {
   const [response, setResponse] = useState<{ query: string; items: CatalogItem[] }>({ query: '', items: [] })
   const [failure, setFailure] = useState({ query: '', message: '' })
   const [loadingQuery, setLoadingQuery] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const debouncedQuery = useDebouncedValue(query)
   useEffect(() => {
     if (query !== debouncedQuery) return
@@ -30,7 +31,7 @@ export function useCatalogSearch(token: string, query: string) {
     return () => {
       active = false
     }
-  }, [token, query, debouncedQuery])
+  }, [token, query, debouncedQuery, attempt])
 
   const results = response.query === query ? response.items : []
   const error = failure.query === query ? failure.message : ''
@@ -38,5 +39,5 @@ export function useCatalogSearch(token: string, query: string) {
   const debouncing = query !== debouncedQuery
   const empty = !loading && !debouncing && !error && query.trim().length >= 2
     && response.query === query && results.length === 0
-  return { results, error, loading, debouncing, empty }
+  return { results, error, loading, debouncing, empty, retry: () => setAttempt(value => value + 1) }
 }
