@@ -2,7 +2,7 @@ import MealSheet from './plan/MealSheet'
 import PlanImportSheet from './plan/PlanImportSheet'
 import Skeleton, { LoadingSkeleton } from '../components/Skeleton'
 import { groupColor } from '../groupColors'
-import { useContext, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useContext, useCallback, useEffect, useRef, useState } from 'react'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { UNSAFE_DataRouterContext, useBlocker, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/authTypes'
@@ -16,6 +16,9 @@ import { getPlanRules, type PlanRules } from '../api/planRules'
 import PlanRulesSection from './plan/PlanRulesSection'
 import './MyPlanPage.css'
 import { usePlan } from '../hooks/usePlan'
+
+const PatientProposals = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
+  ? lazy(() => import('./plan/PatientProposals')) : null
 
 const DEFAULT_GROUPS: PlanFoodGroupDto[] = [
   { id: -1, name: 'Proteínas', abbreviation: 'PRO', displayOrder: 1, color: null },
@@ -177,6 +180,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   const dataRouter = useContext(UNSAFE_DataRouterContext)
   const [rulesDirty, setRulesDirty] = useState(false)
   const [rulesBusy, setRulesBusy] = useState(false)
+  const [proposalBusy, setProposalBusy] = useState(false)
   const [discard, setDiscard] = useState(false)
   const summaryTrigger = useRef('groups')
   useEffect(() => {
@@ -222,6 +226,13 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   const [planDetail, setPlanDetail] = useState<PlanSummaryDto | null>(null)
   const [planVersion, setPlanVersion] = useState<number | undefined>(initialPlan?.version)
   const [confirmed, setConfirmed] = useState(false)
+  const [proposalNotice, setProposalNotice] = useState(false)
+  const recheckProposalPlan = useCallback(() => {
+    setConfirmed(false)
+    setProposalNotice(true)
+    retry()
+    if (token) getPlanHistory(token).then(setPlanHistory).catch(() => {})
+  }, [retry, token])
   const [goToToday, setGoToToday] = useState(false)
   useEffect(() => {
     if (goToToday && !confirming) navigate('/hoy', { replace: true })
@@ -360,9 +371,19 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
         <h1 className="mi-plan-header__title">Mi plan</h1>
       </header>
 
-      <div className="mi-plan-body" aria-busy={confirming || rulesBusy}>
-        {dataRouter && sheetIndex === null && !importOpen && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy} />}
+      <div className="mi-plan-body" aria-busy={confirming || rulesBusy || proposalBusy}>
+        {proposalNotice && <p className="plan-hint" role="status">No pudimos confirmar el resultado de la propuesta. Volvemos a consultar tu plan antes de seguir.</p>}
+        {dataRouter && sheetIndex === null && !importOpen && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy || proposalBusy} />}
         {tab === 'resumen' && !loading && !loadError && <>
+          {PatientProposals && token && !hasChanges && !rulesDirty && !sheetDirty && !confirming &&
+            !rulesBusy && sheetIndex === null && !importOpen && !fromWizard &&
+            <Suspense fallback={null}><PatientProposals key={token} token={token}
+              onBusyChange={setProposalBusy} onRecheck={recheckProposalPlan} onAccepted={() => {
+                setProposalNotice(false)
+                setConfirmed(true)
+                retry()
+                getPlanHistory(token).then(setPlanHistory).catch(() => {})
+              }} /></Suspense>}
           <p className="plan-updated">{savedPlan?.createdAt ? `Actualizado el ${formatDate(savedPlan.createdAt)}` : savedPlan ? 'Fecha de carga no disponible' : 'Todavía no tenés un plan'}</p>
 
 
@@ -377,7 +398,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
             }}>Descartar cambios</button>
             <button onClick={() => setDiscard(false)}>Seguir editando</button>
           </div>}
-        <fieldset id="plan-panel" aria-busy={confirming || rulesBusy} disabled={confirming} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <fieldset id="plan-panel" aria-busy={confirming || rulesBusy || proposalBusy} disabled={confirming || proposalBusy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         {tab === 'rules' ? (
           <PlanRulesSection
             initialSection={rulesSection}
@@ -505,7 +526,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
         onClose={() => { setImportOpen(false); setSheetDirty(false); setError(null) }}
         onSave={next => confirmPlan(next)}
       >
-        {dataRouter && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy} />}
+        {dataRouter && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy || proposalBusy} />}
       </PlanImportSheet>}
       {sheetIndex !== null && <MealSheet
         meal={meals[sheetIndex] ?? { name: '', time: '', portions: emptyPortions(groups) }}
@@ -514,7 +535,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
         onClose={() => { setSheetIndex(null); setSheetDirty(false); setError(null); setConflict(false) }}
         onSave={saveSheet} onDelete={() => saveSheet(null)}
       >
-        {dataRouter && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy} />}
+        {dataRouter && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy || proposalBusy} />}
       </MealSheet>}
     </div>
   )

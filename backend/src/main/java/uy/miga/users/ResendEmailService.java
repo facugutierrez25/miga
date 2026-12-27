@@ -56,6 +56,19 @@ class ResendEmailService implements EmailService {
     }
 
     @Override
+    public void sendProfessionalInvitationEmail(String to, String token, String idempotencyKey) {
+        String link = baseUrl + "/invitacion-profesional#token=" + token;
+        String html = """
+                <p>Recibiste una invitación para vincularte con un profesional en Miga.</p>
+                <p><a href="%s">Revisar invitación</a></p>
+                <p>El enlace vence a las 48 horas. Iniciá sesión con esta dirección para revisar quién te invita y decidir qué compartir. Si no esperabas esta invitación, ignorala.</p>
+                """.formatted(link);
+        restClient.post().uri("/emails").header("Idempotency-Key", idempotencyKey)
+                .body(Map.of("from", from, "to", List.of(to), "subject", "Tenés una invitación en Miga", "html", html))
+                .retrieve().toBodilessEntity();
+    }
+
+    @Override
     public void sendVerificationEmail(String to, String token) {
         String link = baseUrl + "/verificar-email?token=" + token;
         String html = """

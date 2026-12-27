@@ -51,6 +51,10 @@ app:
   # Stage 2: habilitar solo tras verificar migración V44 y backend compatible.
   password-reset:
     enabled: true
+  # Rutas profesionales aisladas; deshabilitadas hasta revisión y aprobación.
+  professionals:
+    enabled: false
+    accreditation-enabled: false
   email-outbox:
     lease-ms: ${EMAIL_OUTBOX_LEASE_MS:300000}
   rate-limit:
