@@ -27,6 +27,9 @@ class LogEmailService implements EmailService {
     // Sin proveedor de correo, el enlace (que contiene el token) solo se muestra si se
     // activa app.mail.log-links en desarrollo; nunca se registra el email del usuario.
     @Override
+    public void sendPasswordResetEmail(String to, String token) { log.info("Email de recuperación preparado (solo desarrollo)."); }
+
+    @Override
     public void sendVerificationEmail(String to, String token) {
         if (logLinks) {
             log.info("Enlace de verificación (solo desarrollo): {}/verificar-email?token={}", baseUrl, token);

@@ -30,6 +30,7 @@ public class JwtService {
             .subject(user.getEmail())
             .claim("uid", user.getId().toString())
             .claim("role", user.getRole().name())
+            .claim("epoch", Long.toString(user.getAuthEpoch()))
             .issuedAt(Date.from(now))
             .expiration(Date.from(now.plus(24, ChronoUnit.HOURS)))
             .signWith(key)
@@ -48,7 +49,9 @@ public class JwtService {
             // Los tokens anteriores sin uid quedan invalidados y requieren iniciar sesión otra vez.
             if (email == null || uid == null) return Optional.empty();
             long userId = Long.parseLong(uid);
-            return users.existsByIdAndEmail(userId, email) ? Optional.of(email) : Optional.empty();
+            String epoch = claims.get("epoch", String.class);
+            long authEpoch = epoch == null ? 0 : Long.parseLong(epoch);
+            return users.existsByIdAndEmailAndAuthEpoch(userId, email, authEpoch) ? Optional.of(email) : Optional.empty();
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
