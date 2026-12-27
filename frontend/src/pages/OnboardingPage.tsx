@@ -7,7 +7,7 @@ import { updateMe } from '../api/users'
 import './OnboardingPage.css'
 import './RegisterPage.css'
 
-const TOTAL_STEPS = 4
+const TOTAL_STEPS = 3
 
 const SUGGESTED_NAMES = [
   'Desayuno', 'Almuerzo', 'Merienda', 'Cena', 'Colación', 'Cena tardía', 'Media mañana',
@@ -93,7 +93,7 @@ function Step1({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>Vamos a cargar tu plan juntos</h1>
         <p className="ob-step__example">
-          Te vamos a hacer 3 preguntas cortas para ayudarte a pasar el plan de tu nutricionista a la app. Tené el papel o la foto a mano.
+          En tres pasos vamos a preparar las comidas de tu plan. Tené a mano lo que te indicó tu nutricionista.
         </p>
       </div>
       <div className="ob-step__actions">
@@ -113,16 +113,16 @@ function Step2({
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>¿Cuántas comidas tiene tu plan?</h1>
         <p className="ob-step__example">
-          La mayoría tienen 4 o 5: desayuno, almuerzo, merienda y cena, más alguna colación.
+          Contá las comidas que figuran en tu plan, incluidas las colaciones. Si tenés más de 7, después podés agregarlas en Mi plan.
         </p>
         <div className="ob-stepper">
           <button
             className="ob-stepper__btn"
-            onClick={() => onChange(Math.max(2, count - 1))}
-            disabled={count <= 2}
+            onClick={() => onChange(Math.max(1, count - 1))}
+            disabled={count <= 1}
             aria-label="Menos comidas"
           >−</button>
-          <span className="ob-stepper__value">{count}</span>
+          <output className="ob-stepper__value" aria-label="Cantidad de comidas" aria-live="polite">{count}</output>
           <button
             className="ob-stepper__btn"
             onClick={() => onChange(Math.min(7, count + 1))}
@@ -164,6 +164,7 @@ function Step3({
                 type="text"
                 value={m.name}
                 placeholder={SUGGESTED_NAMES[i] ?? `Comida ${i + 1}`}
+                maxLength={100}
                 onChange={e => onChange(i, 'name', e.target.value)}
                 aria-label={`Nombre de la comida ${i + 1}`}
               />
@@ -191,11 +192,11 @@ function Step4({ meals, onNext, onBack }: { meals: MealDraft[]; onNext: () => vo
     <div className="ob-step">
       <ProgressBar step={3} />
       <div className="ob-step__content">
-        <h1 className="ob-step__title" tabIndex={-1}>¿Cuántas porciones tiene cada comida?</h1>
+        <h1 className="ob-step__title" tabIndex={-1}>Ahora cargá las porciones</h1>
         <p className="ob-step__example">
-          En el plan vas a cargar las porciones de cada grupo: proteínas, cereales, frutas, lácteos, grasas y verduras.
+          En Mi plan, tocá cada comida y anotá las porciones de cada grupo tal como figuran en tu plan.
           <br /><br />
-          Por ejemplo: 1 porción de proteína = 100&nbsp;g de pollo, 1 huevo o 1 taza de lentejas.
+          Por ejemplo, si tu plan dice 2 porciones de proteínas en el almuerzo, cargá 2 en ese grupo. Usá las equivalencias que te dio tu nutricionista.
         </p>
         <ul className="ob-meal-preview">
           {meals.map((m, i) => (
@@ -238,7 +239,8 @@ export default function OnboardingPage() {
   function handleCountChange(n: number) {
     setMealCount(n)
     setMeals(prev => {
-      const next = Array.from({ length: n }, (_, i) => ({
+      // Si vuelve a aumentar la cantidad, recuperar los nombres y horarios que ya escribió.
+      const next = Array.from({ length: Math.max(n, prev.length) }, (_, i) => ({
         name: prev[i]?.name ?? SUGGESTED_NAMES[i] ?? '',
         time: prev[i]?.time ?? '',
       }))
@@ -273,7 +275,7 @@ export default function OnboardingPage() {
   function goToMyPlan() {
     navigate('/mi-plan', {
       state: {
-        meals: meals.map((m, i) => ({
+        meals: meals.slice(0, mealCount).map((m, i) => ({
           name: m.name.trim() || SUGGESTED_NAMES[i] || `Comida ${i + 1}`,
           suggestedTime: m.time || null,
         })),
@@ -312,7 +314,7 @@ export default function OnboardingPage() {
         )}
         {step === 3 && (
           <Step3
-            meals={meals}
+            meals={meals.slice(0, mealCount)}
             onChange={handleMealChange}
             onNext={() => setStep(4)}
             onBack={() => setStep(2)}
@@ -320,7 +322,7 @@ export default function OnboardingPage() {
         )}
         {step === 4 && (
           <Step4
-            meals={meals}
+            meals={meals.slice(0, mealCount)}
             onNext={goToMyPlan}
             onBack={() => setStep(3)}
           />

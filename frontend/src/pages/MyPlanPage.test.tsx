@@ -215,6 +215,7 @@ test('en onboarding guarda cada comida y espera el botón final para ir a Hoy', 
     <Routes><Route path="/mi-plan" element={<MyPlanPage />} /><Route path="/hoy" element={<h1>Hoy</h1>} /></Routes>
   </MemoryRouter>)
   fireEvent.click(await screen.findByRole('button', { name: 'Editar Desayuno' }))
+  expect(screen.getByText(/Tocá cada comida para cargar las porciones de tu plan/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Aumentar Proteínas' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
   await screen.findByText('¡Plan guardado!')
