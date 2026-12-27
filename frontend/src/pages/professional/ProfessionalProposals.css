@@ -1,0 +1,45 @@
+/* Guía visual de Miga: solo tokens; etiquetas/tamaños accesibles y una acción primaria. */
+.proposal-area {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 24px;
+  text-align: left;
+}
+.proposal-composer { padding: var(--s4); border-top: 1px solid var(--line); }
+.proposal-inbox { background: var(--surface); box-shadow: var(--shadow-card); border-radius: var(--radius-card);
+  padding: var(--s4); margin-bottom: var(--s3); }
+.proposal-area h2, .proposal-area h3 { font: 600 var(--fs-h3)/24px var(--font-body); margin: 0 0 var(--s2); }
+.proposal-area p { margin: var(--s2) 0; }
+.proposal-help { color: var(--text-secondary); font-size: var(--fs-sm); line-height: 20px; }
+.proposal-error { color: var(--error); }
+.proposal-area fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.proposal-area .proposal-meal { margin-bottom: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--line); }
+.proposal-meal legend { font: 600 var(--fs-h3)/24px var(--font-body); margin: 0 0 var(--s2); }
+.proposal-meal > label, .proposal-portions label { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s2); }
+.proposal-area input:not([type=checkbox]) { min-width: 0; max-width: 100%; min-height: 44px; padding: var(--s2);
+  border: 1px solid var(--control-border); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink); font: 400 16px/24px var(--font-body); }
+.proposal-area .proposal-days, .proposal-area .proposal-portions { margin-bottom: var(--s3); }
+.proposal-days legend, .proposal-portions legend { font-size: var(--fs-sm); line-height: 20px; font-weight: 600; }
+.proposal-days > div { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.proposal-days label { display: flex; gap: var(--s1); align-items: center; min-height: 44px; padding: var(--s1); }
+.proposal-area input[type=checkbox] { accent-color: var(--ink); width: 20px; height: 20px; flex-shrink: 0; }
+.proposal-portions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--s2); }
+.proposal-portions label { font-size: var(--fs-sm); line-height: 20px; }
+.proposal-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+.proposal-area button { min-height: 44px; max-width: 100%; padding: var(--s2) var(--s3);
+  font: 600 15px/20px var(--font-body); border-radius: var(--radius-control);
+  border: 1px solid var(--control-border); color: var(--ink); background: var(--surface); cursor: pointer; overflow-wrap: anywhere; }
+.proposal-area button.proposal-primary { min-height: 48px; color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+.proposal-area button:disabled { opacity: .6; cursor: default; }
+.proposal-area :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.proposal-area .proposal-row { display: grid; text-align: left; width: 100%; margin-top: var(--s2); }
+.proposal-row span { color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 400; }
+.proposal-preview article { padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.proposal-preview ul { margin: 0; padding: 0; list-style: none; }
+.proposal-preview li { display: flex; gap: var(--s2); justify-content: space-between; flex-wrap: wrap; padding: var(--s1) 0; }
+.proposal-confirm { display: flex; align-items: center; gap: var(--s2); min-height: 44px; margin: var(--s3) 0; }
+@media (max-width: 360px) { .proposal-portions { grid-template-columns: minmax(0,1fr); } }

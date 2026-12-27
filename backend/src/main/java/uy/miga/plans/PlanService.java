@@ -270,6 +270,131 @@ public class PlanService {
 
     // ── API pública para módulos externos ─────────────────────────────────────
 
+    // Proponer no implica leer el plan: solo se guarda una referencia opaca en el servidor.
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public PlanRef proposalBase(Long userId) {
+        return plansRepository.findByUserIdAndCurrentTrue(userId)
+            .map(p -> new PlanRef(p.getId(), p.getVersion())).orElse(new PlanRef(null, null));
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void validateProfessionalProposal(ProfessionalPlanProposal proposal) {
+        var keys = DEFAULT_GROUPS.stream().map(g -> (String) g[3]).collect(Collectors.toSet());
+        Set<String> mealNames = new HashSet<>();
+        List<MealSaveDto> meals = new java.util.ArrayList<>();
+        if (proposal == null || proposal.meals() == null || proposal.meals().isEmpty() || proposal.meals().size() > 12)
+            throw new IllegalArgumentException("Propuesta inválida.");
+        for (var meal : proposal.meals()) {
+            if (meal == null || meal.name() == null || meal.name().isBlank() || meal.name().length() > 100 ||
+                !mealNames.add(meal.name().strip().toLowerCase(Locale.ROOT)) ||
+                meal.portions() == null || meal.portions().isEmpty() || meal.portions().size() > 6)
+                throw new IllegalArgumentException("Propuesta inválida.");
+            Set<String> portionKeys = new HashSet<>();
+            List<MealPortionInput> portions = new java.util.ArrayList<>();
+            for (var portion : meal.portions()) {
+                if (portion == null || !keys.contains(portion.standardKey()) || !portionKeys.add(portion.standardKey()) ||
+                    portion.portions() == null || portion.portions().signum() < 0 ||
+                    portion.portions().compareTo(BigDecimal.TEN) > 0)
+                    throw new IllegalArgumentException("Propuesta inválida.");
+                portions.add(new MealPortionInput(portion.standardKey(), portion.portions()));
+            }
+            int visualSlots = portions.stream().mapToInt(p -> p.portions().setScale(0, java.math.RoundingMode.CEILING).intValueExact()).sum();
+            if (visualSlots > 12) throw new IllegalArgumentException("Propuesta inválida.");
+            if (meal.weekdays() != null && (meal.weekdays().size() > 7 ||
+                new HashSet<>(meal.weekdays()).size() != meal.weekdays().size()))
+                throw new IllegalArgumentException("Propuesta inválida.");
+            Weekdays.toMask(meal.weekdays());
+            meals.add(new MealSaveDto(meal.name().strip(), meal.suggestedTime(), meals.size()+1, portions, meal.weekdays()));
+        }
+        validatePortions(new PlanSaveDto(meals, null));
+    }
+
+    /** Solo el paciente puede ejecutar estas operaciones tras confirmar su vínculo.
+     * Lock del plan serializa la comprobación con ediciones y registros de hoy. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockProposalBase(Long userId, PlanRef expected) {
+        var actual = plansRepository.lockCurrentByUserId(userId).or(() -> plansRepository.lockCurrentByUserId(userId))
+            .map(p -> new PlanRef(p.getId(), p.getVersion())).orElse(new PlanRef(null, null));
+        if (!actual.equals(expected)) throw new PlanConflictException();
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean proposalGroupsCompatible(Long userId, PlanRef expected, ProfessionalPlanProposal proposal) {
+        return proposalBase(userId).equals(expected) &&
+            mappedProposal(userId, expected, proposal).isPresent();
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void applyProfessionalProposal(String patientEmail, Long userId, PlanRef expected, ProfessionalPlanProposal proposal) {
+        if (!userService.findUserIdByEmail(patientEmail).equals(userId)) throw new PlanConflictException();
+        lockProposalBase(userId, expected);
+        validateProfessionalProposal(proposal);
+        var dto = mappedProposal(userId, expected, proposal).orElseThrow(PlanConflictException::new);
+        // Camino normal: nueva versión, conservación de grupos/ajustes y eventos de hábitos/reglas.
+        saveMyPlan(patientEmail, dto);
+    }
+
+    private Optional<PlanSaveDto> mappedProposal(Long userId, PlanRef expected, ProfessionalPlanProposal proposal) {
+        Map<String, String> mapping = new HashMap<>();
+        Set<String> ambiguous = new HashSet<>();
+        if (expected.id() == null) {
+            for (Object[] group : DEFAULT_GROUPS) mapping.put((String) group[3], (String) group[1]);
+        } else {
+            var plan = plansRepository.findByUserIdAndCurrentTrue(userId);
+            if (plan.isEmpty() || !plan.get().getId().equals(expected.id())) return Optional.empty();
+            for (PlanFoodGroup group : plan.get().getFoodGroups()) {
+                if (group.getStandardKey() != null && mapping.putIfAbsent(group.getStandardKey(), group.getAbbreviation()) != null)
+                    ambiguous.add(group.getStandardKey());
+            }
+        }
+        List<MealSaveDto> meals = new java.util.ArrayList<>();
+        for (var meal : proposal.meals()) {
+            List<MealPortionInput> portions = new java.util.ArrayList<>();
+            for (var portion : meal.portions()) {
+                if (!mapping.containsKey(portion.standardKey()) || ambiguous.contains(portion.standardKey())) {
+                    // Una porción cero no agrega un grupo nuevo ni modifica su configuración.
+                    if (portion.portions().signum() == 0) continue;
+                    return Optional.empty();
+                }
+                portions.add(new MealPortionInput(mapping.get(portion.standardKey()), portion.portions()));
+            }
+            // No convertir una comida a un conjunto ambiguo/vacío.
+            if (portions.isEmpty()) return Optional.empty();
+            meals.add(new MealSaveDto(meal.name().strip(), meal.suggestedTime(), meals.size()+1, portions, meal.weekdays()));
+        }
+        return Optional.of(new PlanSaveDto(meals, expected.version()));
+    }
+
+    // Solo invocar después de autorización de lectura del plan, dentro de la misma transacción.
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Optional<ProfessionalPlanView> professionalCurrentPlan(Long userId) {
+        return plansRepository.findByUserIdAndCurrentTrue(userId).map(plan -> {
+            PlanDto dto = toDto(plan);
+            Map<Long, String> names = dto.foodGroups().stream()
+                .collect(Collectors.toMap(PlanFoodGroupDto::id, PlanFoodGroupDto::name));
+            return new ProfessionalPlanView(dto.createdAt(), plan.getLoggingMode(),
+                dto.meals().stream().map(meal -> new ProfessionalPlanView.Meal(meal.name(), meal.suggestedTime(),
+                    meal.weekdays(), meal.portions().stream().filter(portion -> names.containsKey(portion.foodGroupId()))
+                    .map(portion -> new ProfessionalPlanView.Portion(names.get(portion.foodGroupId()), portion.portions()))
+                    .toList())).toList());
+        });
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Map<Long, String> ownedMealNames(Long userId, Collection<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return mealRepository.findNamesForOwner(userId, ids).stream()
+            .collect(Collectors.toMap(row -> (Long) row[0], row -> (String) row[1]));
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Map<Long, String> ownedGroupNames(Long userId, Collection<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return groupRepository.findNamesForOwner(userId, ids).stream()
+            .collect(Collectors.toMap(row -> (Long) row[0], row -> (String) row[1]));
+    }
+
+
     @Transactional(readOnly = true)
     public List<PlanFoodGroupDto> getPlanFoodGroups(Long planId) {
         return toGroupDtos(groupRepository.findByPlanIdOrderByDisplayOrderAsc(planId));

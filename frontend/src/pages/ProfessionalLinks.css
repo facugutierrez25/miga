@@ -1,0 +1,41 @@
+.professional-muted { color: var(--text-secondary); line-height: 1.5; overflow-wrap: anywhere; }
+.professional-error { color: var(--error); line-height: 1.5; }
+.professional-invite-form { display: grid; gap: .4rem; }
+.professional-invite-form label { font-size: 15px; }
+.professional-invite-form > div { display: flex; align-items: stretch; gap: .5rem; flex-wrap: wrap; }
+.professional-invite-form input { flex: 1 1 13rem; min-width: 0; max-width: 100%; border: 1px solid var(--control-border); border-radius: 12px; font: 400 16px/24px var(--font-body); color: var(--ink); background: var(--surface); padding: .65rem .8rem; min-height: 44px; }
+.professional-invite-form input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pro-invite { margin-bottom: 1rem; }
+.pro-invite p[role="status"], .pro-invite p[role="alert"] { margin-top: .7rem; }
+.professional-invitation {
+  padding: calc(env(safe-area-inset-top, 0px) + var(--s4)) calc(env(safe-area-inset-right, 0px) + var(--s4))
+    calc(env(safe-area-inset-bottom, 0px) + var(--s4)) calc(env(safe-area-inset-left, 0px) + var(--s4));
+}
+.professional-invitation .register-card { max-width: 33rem; overflow-wrap: anywhere; box-shadow: var(--shadow-card); border: 0; }
+.professional-invitation .register-title { line-height: 32px; text-wrap: balance; }
+.professional-invitation p { line-height: 1.5; }
+.professional-identity { display: grid; gap: .3rem; background: var(--surface-2); border-radius: 12px; padding: .9rem; margin-bottom: 1rem; }
+.professional-identity p { margin: 0; font-size: var(--fs-sm); line-height: 20px; }
+.professional-identity strong { color: var(--ink); font-size: var(--fs-h3); line-height: 24px; }
+.professional-identity span { color: var(--text-secondary); overflow-wrap: anywhere; }
+.professional-scopes { margin: .8rem 0; min-width: 0; padding: 0; border: 0; }
+.professional-scopes legend { font-size: var(--fs-sm); line-height: 20px; color: var(--text-secondary); margin-bottom: .5rem; }
+.professional-scopes label { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: .7rem; border: 1px solid var(--line); border-radius: 12px; padding: .75rem; margin-bottom: .5rem; min-height: 44px; cursor: pointer; }
+.professional-scopes label:has(input:checked) { border-color: var(--control-border); background: var(--surface-2); }
+.professional-scopes label span { display: grid; gap: .25rem; }
+.professional-scopes label small { color: var(--text-secondary); line-height: 1.45; }
+.professional-scopes input { width: 1.2rem; height: 1.2rem; accent-color: var(--primary); margin-top: .15rem; }
+.professional-scopes input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.professional-secondary, .professional-danger { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; max-width: 100%; padding: .55rem .8rem; border: 1px solid var(--control-border); color: var(--ink); background: var(--surface); border-radius: 12px; font: inherit; font-size: 15px; text-decoration: none; cursor: pointer; }
+.professional-danger { color: var(--error); border-color: var(--error); }
+.professional-secondary:focus-visible, .professional-danger:focus-visible, .professional-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.professional-secondary:disabled, .professional-danger:disabled { opacity: .6; cursor: default; }
+.professional-decline, .professional-profile-link { width: 100%; margin-top: .8rem; }
+.professional-link { min-height: 44px; border: none; background: transparent; color: var(--ink); text-decoration: underline; cursor: pointer; font: inherit; }
+.professional-links { padding: 1rem; overflow-wrap: anywhere; }
+.professional-links p { margin: .3rem 0 .7rem; line-height: 1.5; }
+.professional-link-card { border-top: 1px solid var(--line); padding: .9rem 0; }
+.professional-link-card h3 { font-size: var(--fs-h3); line-height: 24px; margin: 0 0 .3rem; }
+.professional-link-card ul { margin: .2rem 0 .8rem; padding-left: 1.1rem; line-height: 1.6; }
+.professional-confirm { background: var(--surface-2); border-radius: 12px; padding: .75rem; margin-top: .65rem; }
+.professional-confirm > div, .professional-pages { display: flex; flex-wrap: wrap; gap: .5rem; }

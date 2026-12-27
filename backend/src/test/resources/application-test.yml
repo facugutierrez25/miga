@@ -4,6 +4,10 @@ spring:
     properties:
       hibernate.generate_statistics: true
   datasource:
+    # Los contextos de Spring comparten PostgreSQL descartable; no reservar 10 conexiones por contexto.
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
     url: jdbc:tc:postgresql:17-alpine:///miga
     driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
     username: test

@@ -30,6 +30,8 @@ public class EmailOutboxWorker {
     private final VerificationTokenRepository tokenRepository;
     private final EmailService emailService;
     private final PasswordResetService resets;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ProfessionalInvitationDelivery professionalInvites;
     private final TransactionTemplate transactions;
     private final Duration lease;
     private final Counter sentCounter;
@@ -95,13 +97,21 @@ public class EmailOutboxWorker {
         transactions.executeWithoutResult(status -> {
             outboxRepository.deleteOldJobs(OffsetDateTime.now().minusDays(7));
             resets.deleteExpired();
+            if (professionalInvites != null) professionalInvites.purge();
         });
     }
 
     private void processJob(EmailOutboxJob job) {
         // Solo se envía el token con el que se creó el trabajo: si hubo un reenvío, este
         // trabajo quedó obsoleto y el token vigente lo envía su propio trabajo.
-        String token = "VERIFY_EMAIL".equals(job.getJobType())
+        boolean professionalInvite = ProfessionalInvitationOutbox.JOB.equals(job.getJobType());
+        // Resend conserva claves 24h; no reintentar más allá de 23h desde creación
+        // (margen para timeout). Un enlace ya enviado sigue válido sus 48h.
+        String token = professionalInvite
+                ? (professionalInvites == null || job.getTokenId() == null ||
+                    !job.getCreatedAt().plusHours(23).isAfter(OffsetDateTime.now()) ? null :
+                    transactions.execute(status -> professionalInvites.tokenForJob(job.getUserId(), job.getTokenId(), job.getRecipient())))
+                : "VERIFY_EMAIL".equals(job.getJobType())
                 ? transactions.execute(status -> tokenRepository.findByUser_Id(job.getUserId())
                     .filter(value -> value.getExpiresAt().isAfter(OffsetDateTime.now()))
                     .filter(value -> job.getTokenId() == null || job.getTokenId().equals(value.getId()))
@@ -115,7 +125,9 @@ public class EmailOutboxWorker {
 
         boolean sent = false;
         try {
-            if (PasswordResetService.JOB.equals(job.getJobType())) emailService.sendPasswordResetEmail(job.getRecipient(), token);
+            if (professionalInvite) emailService.sendProfessionalInvitationEmail(job.getRecipient(), token,
+                "miga-professional-invite/" + job.getId());
+            else if (PasswordResetService.JOB.equals(job.getJobType())) emailService.sendPasswordResetEmail(job.getRecipient(), token);
             else emailService.sendVerificationEmail(job.getRecipient(), token);
             sent = true;
         } catch (Exception e) {
@@ -155,6 +167,10 @@ public class EmailOutboxWorker {
                     retriedCounter.increment();
                 }
             }
+            // El email crudo solo es necesario durante la entrega. No mantener
+            // destinatarios de invitaciones en el historial de trabajos terminales.
+            if (ProfessionalInvitationOutbox.JOB.equals(job.getJobType()) &&
+                ("SENT".equals(job.getStatus()) || "FAILED".equals(job.getStatus()))) outboxRepository.delete(job);
         });
     }
 
