@@ -25,13 +25,13 @@ class JwtServiceTest {
         when(user.getId()).thenReturn(42L);
         when(user.getEmail()).thenReturn(EMAIL);
         when(user.getRole()).thenReturn(Role.PATIENT);
-        when(users.existsByIdAndEmail(42L, EMAIL)).thenReturn(true);
+        when(users.existsByIdAndEmailAndAuthEpoch(42L, EMAIL, 0L)).thenReturn(true);
 
         String token = service.generateToken(user);
         var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
         assertThat(claims.get("uid", String.class)).isEqualTo("42");
         assertThat(service.extractEmail(token)).contains(EMAIL);
-        verify(users).existsByIdAndEmail(42L, EMAIL);
+        verify(users).existsByIdAndEmailAndAuthEpoch(42L, EMAIL, 0L);
         verifyNoMoreInteractions(users);
     }
 
@@ -47,11 +47,24 @@ class JwtServiceTest {
 
     @Test void rejectsMissingUserOrMismatchedEmail() {
         String token = Jwts.builder().subject(EMAIL).claim("uid", "42").signWith(key).compact();
-        when(users.existsByIdAndEmail(42L, EMAIL)).thenReturn(false);
+        when(users.existsByIdAndEmailAndAuthEpoch(42L, EMAIL, 0L)).thenReturn(false);
 
         assertThat(service.extractEmail(token)).isEmpty();
-        verify(users).existsByIdAndEmail(42L, EMAIL);
+        verify(users).existsByIdAndEmailAndAuthEpoch(42L, EMAIL, 0L);
         verifyNoMoreInteractions(users);
+    }
+
+    @Test void validatesCurrentEpochAndRejectsOldEpochAfterReset() {
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(42L);
+        when(user.getEmail()).thenReturn(EMAIL);
+        when(user.getRole()).thenReturn(Role.PATIENT);
+        when(user.getAuthEpoch()).thenReturn(1L);
+        String current = service.generateToken(user);
+        String legacy = Jwts.builder().subject(EMAIL).claim("uid", "42").signWith(key).compact();
+        when(users.existsByIdAndEmailAndAuthEpoch(42L, EMAIL, 1L)).thenReturn(true);
+        assertThat(service.extractEmail(current)).contains(EMAIL);
+        assertThat(service.extractEmail(legacy)).isEmpty();
     }
 
     @Test void rejectsWrongUserIdClaimType() {

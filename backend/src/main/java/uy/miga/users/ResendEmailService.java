@@ -43,6 +43,19 @@ class ResendEmailService implements EmailService {
     }
 
     @Override
+    public void sendPasswordResetEmail(String to, String token) {
+        String link = baseUrl + "/restablecer-contrasena#token=" + token;
+        String html = """
+                <p>Pediste una contraseña nueva para Miga.</p>
+                <p><a href="%s">Restablecer contraseña</a></p>
+                <p>El enlace vence en una hora. Si no fuiste vos, ignorá este mensaje.</p>
+                """.formatted(link);
+        restClient.post().uri("/emails")
+                .body(Map.of("from", from, "to", List.of(to), "subject", "Restablecé tu contraseña de Miga", "html", html))
+                .retrieve().toBodilessEntity();
+    }
+
+    @Override
     public void sendVerificationEmail(String to, String token) {
         String link = baseUrl + "/verificar-email?token=" + token;
         String html = """

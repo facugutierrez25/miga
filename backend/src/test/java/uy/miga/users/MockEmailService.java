@@ -15,6 +15,9 @@ import java.util.function.Consumer;
 public class MockEmailService implements EmailService {
 
     private String lastToken;
+    private final Map<String, String> resetTokensByRecipient = new ConcurrentHashMap<>();
+    String getResetToken(String recipient) { return resetTokensByRecipient.get(recipient); }
+    @Override public void sendPasswordResetEmail(String to, String token) { resetTokensByRecipient.put(to, token); }
     private final Map<String, String> tokensByRecipient = new ConcurrentHashMap<>();
     private final List<Boolean> transactionStates = new ArrayList<>();
     private final List<String> recipients = new ArrayList<>();
@@ -48,6 +51,7 @@ public class MockEmailService implements EmailService {
 
     public void reset() {
         this.lastToken = null;
+        resetTokensByRecipient.clear();
         tokensByRecipient.clear();
         transactionStates.clear();
         recipients.clear();
