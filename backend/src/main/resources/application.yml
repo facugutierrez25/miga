@@ -52,6 +52,8 @@ app:
   password-reset:
     enabled: true
   # Rutas profesionales aisladas; deshabilitadas hasta revisión y aprobación.
+  activity-metrics:
+    enabled: ${ACTIVITY_METRICS_ENABLED:false}
   professionals:
     enabled: ${PROFESSIONALS_ENABLED:false}
     accreditation-enabled: ${PROFESSIONAL_ACCREDITATION_ENABLED:false}

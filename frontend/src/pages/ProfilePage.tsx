@@ -17,6 +17,8 @@ const ProfessionalAccreditationEntry = import.meta.env.VITE_PROFESSIONALS_ENABLE
   import.meta.env.VITE_PROFESSIONAL_ACCREDITATION_ENABLED === 'true'
   ? lazy(() => import('./professional/ProfessionalAccreditationEntry')) : null
 
+const ActivityPrivacyControl = lazy(() => import('../components/ActivityPrivacyControl'))
+
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'auto',  label: 'Automático' },
   { value: 'light', label: 'Claro'      },
@@ -93,6 +95,7 @@ export default function ProfilePage() {
           </Link></li>
         </ul>
 
+        {token && <Suspense fallback={null}><ActivityPrivacyControl key={token} token={token}/></Suspense>}
         {ProfessionalAccreditationEntry && token && <Suspense fallback={null}><ProfessionalAccreditationEntry key={token} token={token} /></Suspense>}
         {ProfessionalLinksPanel && token && <Suspense fallback={null}><ProfessionalLinksPanel key={token} token={token} /></Suspense>}
 

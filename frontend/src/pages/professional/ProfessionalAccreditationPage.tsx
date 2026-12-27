@@ -7,6 +7,7 @@ import { listAccreditations, reviewAccreditation, submitAccreditation, cancelAcc
   type AccreditationPage, type Decision, type OwnAccreditation, type Reason } from '../../api/professionalAccreditation'
 import { flushSync } from 'react-dom'
 import ProfessionalBetaAdmin from './ProfessionalBetaAdmin'
+import ProfessionalAdminOverview from './ProfessionalAdminOverview'
 import { betaFromHash, initialProfessionalBetaToken, clearInitialProfessionalBeta } from '../professionalBetaMemory'
 import { useAccreditation } from './useAccreditation'
 import './ProfessionalAccreditationPage.css'
@@ -180,13 +181,26 @@ function AdminReview({ token, admissionEnabled }: { token: string; admissionEnab
     </>}
   </section>
 }
+function AdminWorkspace({token, admissionEnabled}: {token: string; admissionEnabled: boolean}) {
+  const [tab,setTab]=useState<'overview'|'invitations'|'accreditations'>('overview')
+  return <>
+    <nav className="admin-tabs" aria-label="Administración">
+      <button type="button" aria-pressed={tab==='overview'} onClick={()=>setTab('overview')}>Resumen</button>
+      <button type="button" aria-pressed={tab==='invitations'} onClick={()=>setTab('invitations')}>Invitaciones</button>
+      <button type="button" aria-pressed={tab==='accreditations'} onClick={()=>setTab('accreditations')}>Acreditaciones</button>
+    </nav>
+    {tab==='overview' ? <ProfessionalAdminOverview token={token}/> :
+      tab==='invitations' ? <ProfessionalBetaAdmin token={token}/> :
+      <AdminReview token={token} admissionEnabled={admissionEnabled}/>}
+  </>
+}
 export function AccreditationWorkspace({ token, invite = '', clearInvite = () => {} }: { token: string; invite?: string; clearInvite?: () => void }) {
   const { status, unavailable, setStatus } = useAccreditation(token)
-  return <div className="accreditation-body">
+  return <div className={`accreditation-body${status?.status === 'ADMIN' ? ' admin-body' : ''}`}>
     <h1>{status?.status === 'ADMIN' ? 'Administración de Miga' : 'Miga Profesional'}</h1>
     {unavailable ? <section className="accreditation-card"><p role="alert">El acceso no está disponible para esta cuenta.</p><Link to="/perfil" className="accreditation-secondary">Volver a Perfil</Link></section>
       : !status ? <p role="status">Confirmando acceso…</p>
-      : status.status === 'ADMIN' ? <><ProfessionalBetaAdmin token={token} /><AdminReview token={token} admissionEnabled={status.admissionEnabled===true} /></>
+      : status.status === 'ADMIN' ? <AdminWorkspace token={token} admissionEnabled={status.admissionEnabled===true}/>
       : <OwnRequest token={token} status={status} invite={invite} done={next=>{clearInvite();setStatus(next)}} />}
   </div>
 }
