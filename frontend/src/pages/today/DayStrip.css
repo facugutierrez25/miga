@@ -10,11 +10,7 @@
 .tira__pie span { margin-left: auto; font-weight: 400; color: var(--muted); }
 .tira__pie::after { content: "›"; color: var(--muted); font-size: 18px; line-height: 1; transition: transform 150ms var(--ease-out); }
 .tira__pie[aria-expanded="true"]::after { transform: rotate(90deg); }
-.grupos { padding: 0 8px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.grupos > div { display: flex; align-items: center; gap: 8px; }
-.grupos .n { width: 84px; color: var(--muted); flex: none; }
-.grupos .dots { flex: 1; min-width: 0; }
-.grupos .c--over { color: var(--warn); font-weight: 600; }
+.grupos { padding: 0 8px 14px; min-width: 0; }
 
 .tira__dia { min-width: 44px; min-height: 44px; background: transparent; border: 0; color: var(--ink); }
 .tira__pie { background: transparent; color: var(--ink); border: 0; border-top: 1px solid var(--line); min-height: 44px; text-align: left; }
