@@ -12,6 +12,12 @@ import {
 import type { EditorProps } from './GroupsEditor'
 import FoodRuleForm from './FoodRuleForm'
 import CatalogSearch from './CatalogSearch'
+import { readableRule } from '../readableRule'
+
+// Igual que la búsqueda del catálogo: espacios exteriores, mayúsculas y tildes no importan.
+function normalizeSearch(value: string) {
+  return value.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
 
 export default function FoodRulesEditor(props: EditorProps) {
   const { token, plan, mutate, onDirtyChange } = props
@@ -42,6 +48,12 @@ export default function FoodRulesEditor(props: EditorProps) {
     }
   }
 
+  const normalizedQuery = normalizeSearch(query)
+  const matchingFoods = plan.alimentos.filter(rule =>
+    (editing !== 'new' && editing?.uid === rule.uid) ||
+    [rule.alimento, ...rule.sinonimos].some(name => normalizeSearch(name).includes(normalizedQuery))
+  )
+
   return (
     <section aria-label="Alimentos" onKeyDown={e => { if (e.key === 'Escape') closeEditor() }}>
       <h2>Tus alimentos</h2>
@@ -63,16 +75,13 @@ export default function FoodRulesEditor(props: EditorProps) {
       )}
       <h3>En tu plan</h3>
       {plan.alimentos.length === 0 && <p>Todavía no tenés alimentos en tu plan. Acá podés indicar sus porciones y equivalencias. Usá Agregar alimento o buscá uno en el catálogo para ajustarlo.</p>}
-      {plan.alimentos
-        .filter((rule) =>
-          (editing !== 'new' && editing?.uid === rule.uid) || [rule.alimento, ...rule.sinonimos].some((s) =>
-            s.toLocaleLowerCase().includes(query.toLocaleLowerCase())
-          )
-        )
-        .map((rule) => (
+      {plan.alimentos.length > 0 && matchingFoods.length === 0 && (
+        <p className="rules-secondary" role="status">No encontré alimentos de tu plan con esa búsqueda.</p>
+      )}
+      {matchingFoods.map((rule) => (
           <article className="rules-card" key={rule.uid}>
             <button type="button" className="rules-item" aria-label={`Editar ${rule.alimento}`} onClick={() => openEditor(rule)}><strong>{rule.alimento}</strong>
-            <span className="rules-secondary">{rule.textoRegla}</span><span className="rules-secondary">{rule.alcance === 'USUARIO' ? 'Tuyo' : rule.alcance === 'GLOBAL' ? 'Catálogo' : 'De tu plan'}</span></button>
+            <span className="rules-secondary">{readableRule(rule.textoRegla)}</span><span className="rules-secondary">{rule.alcance === 'USUARIO' ? 'Tuyo' : rule.alcance === 'GLOBAL' ? 'Catálogo' : 'De tu plan'}</span></button>
             {editing !== 'new' && editing?.uid === rule.uid && rule.alcance === 'USUARIO' && (
               <FoodRuleForm
           onDirtyChange={onDirtyChange}

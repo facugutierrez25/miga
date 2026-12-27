@@ -619,3 +619,44 @@ test('un alimento nuevo permite sumar su grupo y contar como flexible', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Guardar alimento' }))
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ alimento: 'Pizza', tipo: 'NORMAL', groupUid: groups[0].uid, countsFlexible: true })))
 })
+
+test('busca alimentos del plan por nombre o sinónimo sin tildes, mayúsculas ni espacios exteriores', async () => {
+  vi.mocked(api.getPlanRules).mockResolvedValue({ ...plan, alimentos: [
+    { ...plan.alimentos[0], alimento: 'Jamón', sinonimos: ['Fiambre cocído'], textoRegla: '90.000 g = 1 porcion' },
+    { ...plan.alimentos[0], uid: 'other', alimento: 'Manzana' },
+  ] })
+  vi.mocked(api.searchCatalog).mockResolvedValue([])
+  await open()
+  fireEvent.click(screen.getByRole('button', { name: 'Alimentos' }))
+  const search = screen.getByRole('searchbox', { name: 'Buscar alimentos' })
+  for (const value of ['  JAMON  ', 'fiambre cocido']) {
+    fireEvent.change(search, { target: { value } })
+    expect(screen.getByRole('button', { name: 'Editar Jamón' })).toHaveTextContent('90 g = 1 porción')
+    expect(screen.queryByRole('button', { name: 'Editar Manzana' })).not.toBeInTheDocument()
+  }
+  fireEvent.change(search, { target: { value: 'pera' } })
+  expect(screen.getByText('No encontré alimentos de tu plan con esa búsqueda.')).toBeVisible()
+  expect(await screen.findByText('No encontré alimentos en el catálogo. Probá con otro nombre.')).toBeVisible()
+  fireEvent.change(search, { target: { value: '' } })
+  expect(screen.getByRole('button', { name: 'Editar Manzana' })).toBeVisible()
+  expect(screen.queryByText(/No encontré alimentos/)).not.toBeInTheDocument()
+})
+
+test('el catálogo muestra error y permite reintentar sin volver a escribir', async () => {
+  vi.mocked(api.searchCatalog).mockRejectedValueOnce(new Error('sin red')).mockResolvedValueOnce([
+    { uid: 'catalog', alcance: 'GLOBAL', alimento: 'Pera', sinonimos: [], tipo: 'LIBRE', groupUid: null, textoRegla: '0.500 porcion', ajustadoPorUid: null },
+  ])
+  await open()
+  fireEvent.click(screen.getByRole('button', { name: 'Alimentos' }))
+  const search = screen.getByRole('searchbox', { name: 'Buscar alimentos' })
+  fireEvent.change(search, { target: { value: 'pera' } })
+  expect(screen.getByText('Buscando…')).toBeVisible()
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo buscar.')
+  expect(screen.queryByText(/No encontré alimentos en el catálogo/)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a buscar' }))
+  expect(await screen.findByText('Pera')).toBeVisible()
+  expect(screen.getByText('0,5 porción')).toBeVisible()
+  expect(search).toHaveValue('pera')
+  expect(api.searchCatalog).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
