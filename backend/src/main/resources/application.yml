@@ -51,6 +51,9 @@ app:
   # Stage 1: migrate epoch and worker support before exposing reset endpoints.
   password-reset:
     enabled: false
+  # No hay rutas profesionales; habilitación de la base interna solo para pruebas.
+  professionals:
+    enabled: false
   email-outbox:
     lease-ms: ${EMAIL_OUTBOX_LEASE_MS:300000}
   rate-limit:
