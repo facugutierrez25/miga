@@ -7,6 +7,7 @@ import {
   type ResolveItemRequest,
   type ResolveItemResultDto,
 } from '../../api/records'
+import { readableRule } from '../readableRule'
 import { useCatalogSearch } from '../../lib/useCatalogSearch'
 
 export default function ResolveFoodStep({ item, token, date, groups, onBack, onResolved, onSaving }: {
@@ -17,7 +18,7 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
   onSaving: (saving: boolean) => void
 }) {
   const [query, setQuery] = useState(item.food)
-  const { results, error: searchError, loading, debouncing, empty } = useCatalogSearch(token, query)
+  const { results, error: searchError, loading, debouncing, empty, retry } = useCatalogSearch(token, query)
   const [remember, setRemember] = useState(true)
   const rememberHintId = useId()
   const [editingGroups, setEditingGroups] = useState(false)
@@ -47,11 +48,14 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
         </p>
       </div>
       {query.trim().length < 2 && <p>Escribí al menos 2 caracteres para buscar en el catálogo.</p>}
-      {(loading || debouncing) && <p role="status">Buscando…</p>}
-      {searchError && <p role="alert">{searchError}</p>}
+      {query.trim().length >= 2 && (loading || debouncing) && <p role="status">Buscando…</p>}
+      {searchError && <div>
+        <p role="alert">{searchError}</p>
+        <button type="button" onClick={retry}>Volver a buscar</button>
+      </div>}
       {empty && <p>No encontré nada parecido.</p>}
       {results.map(result => <article key={result.uid}>
-        <strong>{result.alimento}</strong><p>{result.textoRegla}</p>
+        <strong>{result.alimento}</strong><p>{readableRule(result.textoRegla)}</p>
         {result.alcance && <p>{result.alcance === 'USUARIO' ? 'Tus alimentos' : result.alcance === 'PLAN' ? 'De tu plan' : 'Catálogo'}</p>}
         <button type="button" className="resolve-primary" aria-label={`Es esto: ${result.alimento}`} onClick={() => void save({ kind: 'SAME_AS', ruleUid: result.uid }, result.alimento)}>Es esto</button>
       </article>)}

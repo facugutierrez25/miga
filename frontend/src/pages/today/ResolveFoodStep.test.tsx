@@ -97,3 +97,20 @@ test('permite decidir si recordar antes de elegir una coincidencia', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Es esto: Milanesa' }))
   await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind: 'SAME_AS', ruleUid: 'milanesa', remember: false }))
 })
+
+test('al corregir, reintenta el catálogo sin perder la búsqueda ni la selección de recordar', async () => {
+  vi.mocked(searchCatalog).mockRejectedValueOnce(new Error('sin red')).mockResolvedValueOnce([
+    { uid: 'milanesa', alcance: 'CATALOGO', alimento: 'Milanesa', sinonimos: [], tipo: 'NORMAL', groupUid: null, textoRegla: '90.000 g = 1 porcion', ajustadoPorUid: null },
+  ])
+  mockResolution()
+  await openResolution()
+  const remember = screen.getByRole('checkbox', { name: 'Reconocerlo siempre que lo escriba' })
+  fireEvent.click(remember)
+  expect(await screen.findByText('No se pudo buscar. Intentá de nuevo.')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a buscar' }))
+  const result = await screen.findByRole('button', { name: 'Es esto: Milanesa' })
+  expect(screen.getByText('90 g = 1 porción')).toBeVisible()
+  expect(remember).not.toBeChecked()
+  fireEvent.click(result)
+  await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind: 'SAME_AS', ruleUid: 'milanesa', remember: false }))
+})
