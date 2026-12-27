@@ -90,7 +90,7 @@ function PlanView({ data }: { data: CurrentPlan }) {
         <h3>{meal.name}</h3>
         <p className="pro-muted">{meal.suggestedTime?.slice(0, 5)}{meal.weekdays?.length ? ' · ' + meal.weekdays.map(d => weekdays[d - 1]).join(', ') : ''}</p>
         <ul className="pro-portions">
-          {meal.portions.map((portion, i) => <li key={i}><span className="pro-portion-label"><span className="pro-miga" aria-hidden="true" />{portion.group}</span><strong>{portions(portion.portions)}</strong></li>)}
+          {meal.portions.map((portion, i) => <li key={i}><span>{portion.group}</span><strong>{portions(portion.portions)}</strong></li>)}
         </ul>
       </article>
     ))}
@@ -239,7 +239,7 @@ function PatientDetail({ token, initial, denied }: { token: string; initial: Pat
     <header className="pro-detail-header">
       <PatientAvatar link={link} />
       <div><h2>{linkName(link)}</h2><p className="pro-muted">Información compartida</p></div>
-      <span className="pro-active-badge"><i aria-hidden="true" /> Vínculo activo</span>
+      <span className="pro-active-badge">Vínculo activo</span>
     </header>
     {!tabs.length && <p className="pro-muted">Todavía no comparte plan ni registros. El vínculo no da acceso a esa información.</p>}
     {tabs.length > 0 && <nav className="pro-tabs" aria-label="Información compartida">
@@ -391,7 +391,6 @@ export function ProfessionalDashboard({ token }: { token: string }) {
         </section>
         {selected ? <PatientDetail key={selected.consentId} token={token} initial={selected} denied={denied} />
           : <section className="pro-card pro-empty-detail" aria-label="Ficha del paciente">
-              <span className="pro-empty-miga" aria-hidden="true"><i /><i /><i /></span>
               <h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona para consultar lo que comparte.</p>
             </section>}
       </div></>}
