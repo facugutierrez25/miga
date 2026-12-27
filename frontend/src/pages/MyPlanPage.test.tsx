@@ -62,17 +62,28 @@ test('carga, error y reintento', async () => {
   fireEvent.click(await screen.findByText('Reintentar'))
   expect(await screen.findByText('Desayuno')).toBeInTheDocument()
 })
-test('portada con fecha, porciones, migas por grupo, totales y accesos con cantidades', async () => {
+test('portada clara con porciones por grupo, días, totales plegados y accesos con cantidades', async () => {
   setup()
   const meal = await screen.findByRole('button', { name: 'Editar Desayuno' })
   expect(meal).toHaveTextContent('08:00')
-  expect(meal).toHaveTextContent('3 porciones')
-  expect(meal).toHaveTextContent('2 Proteínas · 1 Cereales')
-  expect(meal.querySelectorAll('.meal-crumb')).toHaveLength(3)
-  expect(meal.querySelectorAll('[style]')[0].getAttribute('style')).toContain('--crumb-color')
+  expect(meal).toHaveTextContent('Lun, Mié')
+  expect(meal).not.toHaveTextContent('3 porciones')
+  expect(within(meal).getByText('2 Proteínas')).toBeInTheDocument()
+  expect(within(meal).getByText('1 Cereales')).toBeInTheDocument()
+  expect(meal.querySelectorAll('.plan-portion')).toHaveLength(2)
+  expect(meal.querySelectorAll('[style]')[0].getAttribute('style')).toContain('--chip-dot')
+  expect(meal).toHaveAccessibleDescription('08:00 · Lun, Mié 2 Proteínas 1 Cereales')
   expect(screen.getByText(/Actualizado el/)).toHaveTextContent('9 de noviembre de 2026')
-  expect(screen.getByText('Tu día completo · hoy, lunes')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Tus comidas' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Ajustes del plan' })).toBeInTheDocument()
+  const totals = screen.getByRole('button', { name: 'Tu día completo · hoy, lunes' })
+  expect(totals).toHaveAttribute('aria-expanded', 'false')
+  expect(document.querySelector('.plan-totals')).not.toBeVisible()
+  fireEvent.click(totals)
+  expect(totals).toHaveAttribute('aria-expanded', 'true')
   expect(document.querySelector('.plan-totals')).toHaveTextContent('Proteínas2')
+  fireEvent.click(totals)
+  expect(document.querySelector('.plan-totals')).not.toBeVisible()
   for (const label of ['Tus alimentos', 'Hábitos', 'Grupos', 'Planes anteriores']) {
     expect(screen.getByRole('button', { name: new RegExp(label, 'i') })).toHaveTextContent(/\d/)
   }
@@ -193,7 +204,7 @@ test('los totales de hoy incluyen solo las comidas del día y las de todos los d
   ] })
   render(<MemoryRouter><MyPlanPage /></MemoryRouter>)
   await screen.findByRole('button', { name: 'Editar Martes' })
-  expect(screen.getByRole('heading', { name: 'Tu día completo · hoy, lunes' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Tu día completo · hoy, lunes' }))
   expect(document.querySelector('.plan-totals')).toHaveTextContent('Proteínas3,5')
 })
 
@@ -269,4 +280,12 @@ test('al volver con cambios la confirmación está dentro de la hoja y permite c
   await act(async () => { await router.navigate(-1) })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Descartar cambios' }))
   expect(await screen.findByRole('heading', { name: 'Anterior' })).toBeInTheDocument()
+})
+
+test('los días consecutivos se resumen sin ocultar en qué días toca la comida', async () => {
+  mockGetMyPlan.mockResolvedValue({ ...planWithGroups, meals: [
+    { ...planWithGroups.meals[0], weekdays: [5, 4, 3, 1, 2] },
+  ] })
+  render(<MemoryRouter><MyPlanPage /></MemoryRouter>)
+  expect(await screen.findByRole('button', { name: 'Editar Desayuno' })).toHaveTextContent('Lun a vie')
 })
