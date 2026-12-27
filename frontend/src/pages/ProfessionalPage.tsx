@@ -9,6 +9,8 @@ import {
   type PatientLink, type PatientPage, type CurrentPlan, type SummaryDay, type MealRecord,
 } from '../api/professionals'
 import './ProfessionalPage.css'
+import ProfessionalInvitePanel from './ProfessionalInvitePanel'
+import ProfessionalTrialCard from './professional/ProfessionalTrialCard'
 
 const CHECK_INTERVAL = 15_000
 type Tab = 'plan' | 'summary' | 'records'
@@ -292,7 +294,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
       : state.kind === 'unavailable' ? <section className="pro-card"><h2>Información no disponible</h2>
         <p className="pro-muted">No pudimos confirmar el acceso. Si cambió un permiso, los datos ya no se muestran.</p>
         <button className="pro-primary" type="button" onClick={reload}>Volver a intentar</button></section>
-      : <div className="pro-layout">
+      : <><ProfessionalTrialCard key={token} token={token} /><ProfessionalInvitePanel token={token} /><div className="pro-layout">
         <section className="pro-card pro-patients" aria-label="Pacientes vinculados">
           <h2>Tus pacientes</h2>
           {state.page.patients.length === 0 ? <p className="pro-muted">No hay pacientes vinculados en esta página.</p>
@@ -307,7 +309,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
         </section>
         {selected ? <PatientDetail key={selected.consentId} token={token} initial={selected} denied={denied} />
           : <section className="pro-card"><h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona para consultar lo que comparte.</p></section>}
-      </div>}
+      </div></>}
   </section>
 }
 

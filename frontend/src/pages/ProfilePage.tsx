@@ -1,5 +1,5 @@
 import Segmented from '../components/Segmented'
-import { useState, type FormEvent } from 'react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { deleteMe } from '../api/users'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/authTypes'
@@ -9,6 +9,9 @@ import { useTitle } from '../hooks/useTitle'
 import { useAppUpdate } from '../hooks/useAppUpdate'
 import FeedbackPanel from './FeedbackPanel'
 import './ProfilePage.css'
+
+const ProfessionalLinksPanel = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
+  ? lazy(() => import('./ProfessionalLinksPanel')) : null
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'auto',  label: 'Automático' },
@@ -85,6 +88,8 @@ export default function ProfilePage() {
             <span className="perfil-arrow" aria-hidden="true">›</span>
           </Link></li>
         </ul>
+
+        {ProfessionalLinksPanel && token && <Suspense fallback={null}><ProfessionalLinksPanel key={token} token={token} /></Suspense>}
 
         {token && <section className="perfil-card" aria-label="Ayudanos a mejorar">
           <button type="button" className="perfil-feedback-toggle" aria-expanded={feedbackOpen}

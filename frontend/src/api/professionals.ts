@@ -1,7 +1,8 @@
 // Las respuestas profesionales contienen datos sensibles: no pasan por el caché
 // GET general de apiRequest. Nunca se guardan en storage ni service worker.
 const BASE = import.meta.env.VITE_API_URL ?? ''
-const PATH = '/api/v1/professional/patients'
+const ROOT = '/api/v1/professional'
+const PATH = ROOT + '/patients'
 
 export interface ProfessionalScopes {
   proposePlan: boolean
@@ -69,7 +70,7 @@ export class ProfessionalUnavailable extends Error {
   }
 }
 
-async function read<T>(path: string, token: string, signal: AbortSignal): Promise<T> {
+async function read<T>(path: string, token: string, signal: AbortSignal, method = 'GET', body?: unknown): Promise<T> {
   const controller = new AbortController()
   const abort = () => controller.abort()
   if (signal.aborted) abort()
@@ -78,13 +79,16 @@ async function read<T>(path: string, token: string, signal: AbortSignal): Promis
   const timeout = window.setTimeout(abort, 8000)
   try {
     const response = await fetch(BASE + path, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      method,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       cache: 'no-store',
       credentials: 'omit',
       signal: controller.signal,
     })
     // No revelar mensajes internos ni incluir paths/identidad en errores.
     if (!response.ok) throw new ProfessionalUnavailable(response.status)
+    if (response.status === 204 || response.status === 202) return undefined as T
     return await response.json() as T
   } finally {
     window.clearTimeout(timeout)
@@ -118,4 +122,50 @@ export function readSummary(token: string, link: PatientLink, from: string, to: 
 
 export function readMealRecords(token: string, link: PatientLink, from: string, to: string, signal: AbortSignal) {
   return read<MealRecord[]>(patientPath(link) + '/meal-records' + dateQuery(from, to), token, signal)
+}
+
+export interface InvitationPreview {
+  professionalName: string
+  professionalEmail: string
+  consentVersion: string
+  expiresAt: string
+  recordsFrom: string
+}
+
+export interface MyProfessionalLink {
+  consentId: number
+  professionalName: string
+  professionalVerified: boolean
+  choices: ProfessionalScopes
+  recordsFrom: string
+}
+
+export interface MyProfessionalPage {
+  links: MyProfessionalLink[]
+  nextCursor: number | null
+}
+
+export function issueProfessionalInvitation(session: string, email: string, signal: AbortSignal) {
+  return read<void>(ROOT + '/invitations', session, signal, 'POST', { email })
+}
+
+export function previewProfessionalInvitation(session: string, token: string, signal: AbortSignal) {
+  return read<InvitationPreview>(ROOT + '/invitations/preview', session, signal, 'POST', { token })
+}
+
+export function acceptProfessionalInvitation(session: string, token: string, consentVersion: string,
+  choices: ProfessionalScopes, signal: AbortSignal) {
+  return read<{ consentId: number }>(ROOT + '/invitations/accept', session, signal, 'POST', { token, consentVersion, ...choices })
+}
+
+export function declineProfessionalInvitation(session: string, token: string, signal: AbortSignal) {
+  return read<void>(ROOT + '/invitations/decline', session, signal, 'POST', { token })
+}
+
+export function readMyProfessionalLinks(session: string, after: number, signal: AbortSignal) {
+  return read<MyProfessionalPage>(ROOT + '/links?after=' + after + '&limit=20', session, signal)
+}
+
+export function revokeProfessionalLink(session: string, consentId: number, signal: AbortSignal) {
+  return read<void>(ROOT + '/links/' + consentId, session, signal, 'DELETE')
 }

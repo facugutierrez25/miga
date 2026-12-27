@@ -72,6 +72,6 @@ test('permite abrir el importador sin transportar contenido en el historial', ()
     <Route path="/onboarding" element={<OnboardingPage />} />
     <Route path="/mi-plan" element={<ImportTarget />} />
   </Routes></MemoryRouter>)
-  fireEvent.click(screen.getByRole('button', { name: 'Importar plan desde texto' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Importar plan desde PDF o texto' }))
   expect(screen.getByText('{"importPlan":true}')).toBeVisible()
 })

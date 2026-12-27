@@ -312,7 +312,7 @@ test('no intenta guardar un plan vacío al editar la única comida', async () =>
 test('importa desde texto, revisa, y guarda solo comidas confirmadas con versión actual', async () => {
   setup()
   mockSaveMyPlan.mockResolvedValue({ ...planWithGroups, version: 5 })
-  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde texto' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde PDF o texto' }))
   fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: 'Comida: Almuerzo | 13:00\n200 g pollo' } })
   fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
   expect(screen.getByText(/Línea 2/)).toBeInTheDocument()
@@ -334,7 +334,7 @@ test('importa desde texto, revisa, y guarda solo comidas confirmadas con versió
 
 test('cancelar un importador con texto requiere confirmación y no escribe', async () => {
   setup()
-  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde texto' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde PDF o texto' }))
   fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: 'Comida: Cena\n1 PRO' } })
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
   fireEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }))
@@ -345,7 +345,7 @@ test('cancelar un importador con texto requiere confirmación y no escribe', asy
 test('el importador conserva texto y permite reintentar si el guardado falla', async () => {
   setup()
   mockSaveMyPlan.mockRejectedValueOnce(new Error('error de conexión'))
-  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde texto' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde PDF o texto' }))
   const source = 'Comida: Cena\n1 PRO'
   fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: source } })
   fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
@@ -359,7 +359,7 @@ test('el importador conserva texto y permite reintentar si el guardado falla', a
 test('conflicto de importación conserva texto, exige recargar y revisar de nuevo', async () => {
   setup()
   mockSaveMyPlan.mockRejectedValueOnce(new plansApi.PlanConflictError())
-  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde texto' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar plan desde PDF o texto' }))
   const source = 'Comida: Cena\n1 PRO'
   fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: source } })
   fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
@@ -380,7 +380,7 @@ test('conflicto de importación conserva texto, exige recargar y revisar de nuev
 test('desde onboarding abre el importador para crear un plan nuevo', async () => {
   mockGetMyPlan.mockRejectedValue(new Error('sin-plan'))
   render(<MemoryRouter initialEntries={[{ pathname: '/mi-plan', state: { importPlan: true } }]}><MyPlanPage /></MemoryRouter>)
-  expect(await screen.findByRole('dialog', { name: 'Importar plan desde texto' })).toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'Importar plan desde PDF o texto' })).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: 'Comida: Cena\n1 PRO' } })
   fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
   expect(screen.getByRole('button', { name: 'Confirmar y guardar plan' })).toBeEnabled()

@@ -43,6 +43,7 @@ beforeEach(() => {
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer synthetic-token' })
     expect(init?.signal).toBeInstanceOf(AbortSignal)
     const url = urlOf(input)
+    if (url.pathname === '/api/v1/professional/trial') return reply({state: 'BETA_INDEFINITE', startedAt: '2026-12-01T00:00:00Z', endsAt: null})
     if (url.pathname === path) return reply({patients: revoked ? [B] : [A, B], nextCursor: null})
     if (url.pathname === aPath) return revoked ? reply({error: 'private'}, 404) : reply(A)
     if (url.pathname === bPath) return reply(B)

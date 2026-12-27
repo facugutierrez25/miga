@@ -424,7 +424,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
                   </button>
                 })}
                 <button className="btn-agregar" onClick={addMeal}><span aria-hidden="true">+</span> Agregar comida</button>
-                {!hasChanges && !rulesDirty && !conflict && <button className="btn-agregar" onClick={() => { setImportOpen(true); setError(null); setConfirmed(false) }}>Importar plan desde texto</button>}
+                {!hasChanges && !rulesDirty && !conflict && <button className="btn-agregar" onClick={() => { setImportOpen(true); setError(null); setConfirmed(false) }}>Importar plan desde PDF o texto</button>}
               </div>
             </section>
             {fromWizard && <button className="btn-confirmar" onClick={() => confirmPlan(meals, true)}>Listo, ir a Hoy</button>}

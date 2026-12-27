@@ -7,6 +7,7 @@ import AppLayout from './components/AppLayout'
 import LandingPage from './pages/LandingPage'
 import ScrollToTop from './components/ScrollToTop'
 import SearchMetadata from './components/SearchMetadata'
+import { captureInitialProfessionalInvitation } from './pages/professionalInvitationMemory'
 
 const RELOAD_KEY = 'miga-chunk-reload'
 
@@ -42,6 +43,8 @@ const ResetPasswordPage = lazyPage(() => import('./pages/PasswordResetPage').the
 const VerifyEmailPage = lazyPage(() => import('./pages/VerifyEmailPage'))
 const ProfessionalPage = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
   ? lazyPage(() => import('./pages/ProfessionalPage')) : null
+const ProfessionalInvitationPage = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
+  ? lazyPage(() => import('./pages/ProfessionalInvitationPage')) : null
 
 function AuthLayout() {
   const { token, restoring } = useAuth()
@@ -49,6 +52,8 @@ function AuthLayout() {
   if (!token) return <Navigate to="/" replace />
   return <AppLayout />
 }
+
+if (import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true') captureInitialProfessionalInvitation()
 
 const router = createBrowserRouter(createRoutesFromElements(
   <Route element={<Suspense fallback={<LoadingSkeleton label="Cargando…" />}><ScrollToTop /><SearchMetadata /><Outlet /></Suspense>}>
@@ -60,6 +65,7 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
     <Route path="/verificar-email" element={<VerifyEmailPage />} />
     {ProfessionalPage && <Route path="/profesional" element={<ProfessionalPage />} />}
+    {ProfessionalInvitationPage && <Route path="/invitacion-profesional" element={<ProfessionalInvitationPage />} />}
     <Route element={<AuthLayout />}>
       <Route path="/hoy" element={<TodayPage />} />
       <Route path="/semana" element={<WeekPage />} />

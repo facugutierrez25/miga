@@ -1,0 +1,22 @@
+.pro-trial {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .6rem 1rem;
+  margin-bottom: 1rem;
+}
+.pro-trial-copy { flex: 1 1 12rem; min-width: 0; }
+.pro-trial h2 { font-size: 1rem; margin-bottom: .25rem; }
+.pro-trial p { margin: 0; font-size: .9rem; }
+.pro-trial-badge {
+  flex-shrink: 0;
+  max-width: 100%;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: .35rem .65rem;
+  font-size: .8rem;
+  font-weight: 650;
+}
