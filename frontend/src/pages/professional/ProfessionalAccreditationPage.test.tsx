@@ -8,18 +8,19 @@ import type { OwnAccreditation, AccreditationReview } from '../../api/profession
 
 vi.mock('../../auth/authTypes')
 const SESSION = 'synthetic-session'
+const INVITE = 'A'.repeat(43)
 const root = '/api/v1/professional/accreditation'
 const own = (status: OwnAccreditation['status']): OwnAccreditation => ({
   status, legalName: status === 'PENDING' ? 'Nombre Ficticio' : null, registrationNumber: status === 'PENDING' ? 'TEST123' : null,
-  revision: status === 'PENDING' ? 1 : null,
+  revision: status === 'PENDING' ? 1 : null, admissionEnabled:true,
 })
 let status: OwnAccreditation
 let rows: AccreditationReview[]
 let available: boolean
 let fetchMock: Mock<(input: unknown, init?: RequestInit) => Promise<Response>>
 const auth = { token: SESSION, email:'test@example.test', firstName:'Ficticio', restoring:false, sessionExpired:false, logout:vi.fn(), login:vi.fn(), setFirstName:vi.fn() }
-function route() {
-  return <MemoryRouter initialEntries={['/acceso-profesional']}><Routes>
+function route(withInvite = false) {
+  return <MemoryRouter initialEntries={['/acceso-profesional' + (withInvite ? '#beta='+INVITE : '')]}><Routes>
     <Route path="/acceso-profesional" element={<ProfessionalAccreditationPage />} />
     <Route path="/" element={<p>Inicio</p>} />
     <Route path="/login" element={<p>Ingreso</p>} />
@@ -46,6 +47,9 @@ beforeEach(() => {
     if (!available) return reply({},404)
     if(url.pathname===root && init?.method==='GET') return reply(status)
     if(url.pathname===root && init?.method==='POST') {status=own('PENDING');return reply(status)}
+    if(url.pathname===root+'/admin/beta/list') return reply({invitations:[{id:91,status:'OPEN',createdAt:'2026-12-27T12:00:00Z',expiresAt:'2027-01-03T12:00:00Z'}],nextCursor:null,admissionEnabled:true})
+    if(url.pathname===root+'/admin/beta/issue') return reply({id:91,token:INVITE,expiresAt:'2027-01-03T12:00:00Z'})
+    if(url.pathname===root+'/admin/beta/revoke') return reply(null,204)
     if(url.pathname===root+'/admin/list') return status.status==='ADMIN'?reply({requests:rows,nextCursor:null}):reply({},404)
     if(url.pathname===root+'/admin/review'){
       const data=JSON.parse(String(init?.body))
@@ -65,12 +69,12 @@ test('requires both compile flags and does not fetch when one is off',async()=>{
   expect(fetchMock).not.toHaveBeenCalled()
 })
 test('verified account request submits only minimal fields and cannot self-promote',async()=>{
-  render(route())
+  render(route(true))
   fireEvent.change(await screen.findByLabelText('Nombre y apellido como figuran en el MSP'),{target:{value:'Nombre Ficticio'}})
   fireEvent.change(screen.getByLabelText('Número de registro profesional (MSP)'),{target:{value:'TEST123'}})
   fireEvent.click(screen.getByRole('button',{name:'Solicitar acceso'}))
   expect(await screen.findByText('En revisión')).toBeInTheDocument()
-  expect(sent('')).toEqual([{legalName:'Nombre Ficticio',registrationNumber:'TEST123'}])
+  expect(sent('')).toEqual([{legalName:'Nombre Ficticio',registrationNumber:'TEST123', invitationToken:INVITE}])
   expect(screen.queryByRole('button',{name:'Aprobar acreditación'})).not.toBeInTheDocument()
   expect(sent('/admin/list')).toHaveLength(0)
   expect(screen.queryByText('Ir a tus pacientes')).not.toBeInTheDocument()
@@ -113,4 +117,37 @@ test('profile entry absent on denied backend capability',async()=>{
   render(<MemoryRouter><ProfessionalAccreditationEntry token={SESSION}/></MemoryRouter>)
   await waitFor(()=>expect(fetchMock).toHaveBeenCalled())
   expect(screen.queryByRole('link')).not.toBeInTheDocument()
+})
+
+test('regular free account cannot open an accreditation form without invitation',async()=>{
+  render(route())
+  expect(await screen.findByRole('heading',{name:'Miga Gratis'})).toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'Solicitar acceso'})).not.toBeInTheDocument()
+  expect(sent('')).toHaveLength(0)
+})
+test('admin creates one link, sees it once, closes it and revokes with confirmation',async()=>{
+  status=own('ADMIN')
+  render(route())
+  fireEvent.change(await screen.findByLabelText('Email del nutricionista'),{target:{value:'beta@example.test'}})
+  fireEvent.click(screen.getByRole('button',{name:'Crear enlace de beta'}))
+  expect(await screen.findByLabelText('Enlace privado')).toHaveValue(window.location.origin+'/acceso-profesional#beta='+INVITE)
+  expect(sent('/admin/beta/issue')).toEqual([{email:'beta@example.test'}])
+  fireEvent.click(screen.getByRole('button',{name:'Cerrar enlace'}))
+  expect(screen.queryByLabelText('Enlace privado')).not.toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button',{name:'Revocar enlace #91'}))
+  expect(sent('/admin/beta/revoke')).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button',{name:'Confirmar revocación'}))
+  await waitFor(()=>expect(sent('/admin/beta/revoke')).toEqual([{id:91}]))
+})
+
+test('profile free membership is static and admin is a separate capability', async()=>{
+  render(<MemoryRouter><ProfessionalAccreditationEntry token={SESSION}/></MemoryRouter>)
+  expect(await screen.findByText('Miga Gratis')).toBeInTheDocument()
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
+})
+test('admin sees personal free membership and separate administration entry', async()=>{
+  status=own('ADMIN')
+  render(<MemoryRouter><ProfessionalAccreditationEntry token={SESSION}/></MemoryRouter>)
+  expect(await screen.findByText('Miga Gratis')).toBeInTheDocument()
+  expect(screen.getByRole('link',{name:/Administración de Miga/})).toHaveAttribute('href','/acceso-profesional')
 })

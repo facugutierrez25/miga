@@ -36,6 +36,7 @@ class ProfessionalInvitationTokenCodec {
     // Identidad exacta (la base actual distingue mayúsculas). Para abuso, agrupamos
     // variantes de mayúsculas sin cambiar la identidad ni inferir alias del proveedor.
     String recipient(String email) { return HexFormat.of().formatHex(mac("recipient", email)); }
+    String betaRecipient(String email) { return HexFormat.of().formatHex(mac("beta-recipient", email)); }
     String rateRecipient(String email) { return HexFormat.of().formatHex(mac("rate-recipient", email.toLowerCase(Locale.ROOT))); }
     long rateLock(String rateDigest) { return ByteBuffer.wrap(HexFormat.of().parseHex(rateDigest)).getLong(); }
 

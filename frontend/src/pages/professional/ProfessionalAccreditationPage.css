@@ -39,3 +39,5 @@
 .accreditation-disclosure label { display: grid; gap: var(--s2); margin-bottom: var(--s2); }
 .accreditation-confirm { background: var(--surface-2); border-radius: var(--radius-control); padding: var(--s3); }
 .accreditation-confirm button { margin: var(--s1); }
+
+.accreditation-card + .accreditation-card { margin-top: var(--s4); }
