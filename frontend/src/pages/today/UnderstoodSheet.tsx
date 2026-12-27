@@ -60,7 +60,7 @@ export function UnderstoodSheet({ open, onClose, headingRef, mealId, children, i
         if (title) title.tabIndex = -1
         headingRef.current = title
       }}>
-      {selected && <button type="button" disabled={saving} aria-label="Volver a Así lo entendí" onClick={back}>Volver</button>}
+      {selected && <button type="button" className="nota-link" disabled={saving} aria-label="Volver a Así lo entendí" onClick={back}>Volver</button>}
         {selected ? <ResolveFoodStep key={selected.id} item={selected} token={token} date={date} groups={groups}
           onBack={back} onSaving={setSaving} onResolved={(result, message, remember) => {
             onPatched(result); setUndo(result.undo); setBanner(message); setUndoError(false)
