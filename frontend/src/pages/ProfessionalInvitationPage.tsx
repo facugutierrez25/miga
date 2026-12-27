@@ -140,7 +140,7 @@ function ReviewInvitation({ session, invitation, finish, changeAccount }: {
       <strong>{preview.professionalName}</strong>
       <span>{preview.professionalEmail}</span>
     </section>
-    <p>Solo se compartirá tu nombre de pila. Elegí qué información adicional querés compartir:</p>
+    <p>El vínculo permite que este profesional te acompañe entre consultas. Si aceptás, podrá ver tu nombre de pila. Elegí qué información adicional querés compartir:</p>
     <fieldset className="professional-scopes" disabled={busy}>
       <legend>Permisos opcionales</legend>
       {SCOPE_LABELS.map(scope => <label key={scope.key}>
@@ -148,7 +148,8 @@ function ReviewInvitation({ session, invitation, finish, changeAccount }: {
         <span><strong>{scope.title}</strong><small>{scope.detail}</small></span>
       </label>)}
     </fieldset>
-    <p className="professional-muted">El resumen y las anotaciones se comparten desde el día siguiente a aceptar (si aceptás hoy, desde el {dateLabel(preview.recordsFrom)}). No se comparte historial anterior. El plan vigente solo se comparte si lo elegís. Podés retirar el acceso desde Perfil.</p>
+    <p className="professional-muted">El resumen y las anotaciones se comparten desde el día siguiente a aceptar (si aceptás hoy, desde el {dateLabel(preview.recordsFrom)}). No se comparte historial anterior. El plan vigente solo se comparte si lo elegís. Podés retirar el acceso desde Perfil en cualquier momento. Eso detiene el acceso futuro en Miga, pero no borra lo que el profesional ya haya consultado o guardado fuera de Miga.</p>
+    <p className="professional-muted">Aceptar es voluntario y autoriza solo el vínculo y los permisos que marcaste. Si rechazás la invitación, podés seguir usando Miga.</p>
     <button type="button" className="register-submit" disabled={busy} onClick={() => void decide('accepted')}>
       {state === 'accepting' ? 'Aceptando…' : 'Aceptar invitación'}
     </button>
