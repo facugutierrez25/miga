@@ -1,8 +1,10 @@
-import React, { Suspense, useState } from 'react'
+import React, { lazy, Suspense, useState } from 'react'
 import { Link, Outlet, useMatch } from 'react-router-dom'
 import Brand from './Brand'
 import { LoadingSkeleton } from './Skeleton'
 import './AppLayout.css'
+
+const ActivityTracker = import.meta.env.VITE_ACTIVITY_METRICS_ENABLED === 'true' ? lazy(() => import('./AppActivityTracker')) : null
 
 function IcToday() {
   return (
@@ -85,6 +87,7 @@ export default function AppLayout() {
 
   return (
     <div className={`app-layout${collapsed ? ' app-layout--collapsed' : ''}`}>
+      {ActivityTracker && <Suspense fallback={null}><ActivityTracker/></Suspense>}
       <div className="app-body">
 
         <nav className="app-nav" aria-label="Navegación principal">
