@@ -463,55 +463,41 @@
   color: var(--ink);
 }
 
+.semana-habitos__ayuda {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
 .semana-habito {
   width: 100%;
   min-height: 52px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: var(--s1) var(--s2) var(--s1) var(--s3);
-  border: none;
-  border-radius: var(--radius-card);
-  background: transparent;
+  gap: 4px 10px;
+  padding: 10px var(--s3);
   color: var(--ink);
   font-size: var(--fs-sm);
   text-align: left;
-  cursor: pointer;
-}
-
-.semana-habito:disabled {
-  cursor: default;
-}
-
-.semana-habito__check {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid var(--control-border);
-  border-radius: 6px;
-  color: var(--on-primary);
-}
-
-.semana-habito--ok .semana-habito__check {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-
-.semana-habito__check svg {
-  width: 14px;
-  height: 14px;
 }
 
 .semana-habito__name {
-  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.semana-habito__val,
-.semana-habito__ajuste {
-  display: flex;
-  gap: var(--s1);
+.semana-habito__estado,
+.semana-habito__val {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.semana-habito--ok .semana-habito__estado { color: var(--ok); }
+
+.semana-habito__val {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .semana-dia__vacio {
@@ -621,6 +607,5 @@
   font-weight: 600;
   text-decoration: none;
 }
-.semana-habito__flexibles { display: flex; flex-wrap: wrap; gap: 4px; }
+.semana-habito__flexibles { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
 .semana-habito__flexibles .meal-crumb { width: 12px; height: 12px; }
-.semana-habito__val { text-align: right; }

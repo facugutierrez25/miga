@@ -82,18 +82,27 @@ function WeeklyHabitSummary({ week }: { week: WeekSummaryDto }) {
   if (habits.length === 0) return null
   return <section className="semana-habitos" aria-label="Metas de la semana">
     <h2 className="semana-habitos__titulo">Metas de la semana</h2>
+    <p className="semana-habitos__ayuda">
+      {habits.some(h => !h.countsFlexibleMeals) && 'Anotá los hábitos en Hoy. '}
+      {habits.some(h => h.countsFlexibleMeals) && 'Las comidas flexibles se cuentan automáticamente.'}
+    </p>
     <ul className="semana-habitos__lista">{habits.map(h => {
       const total = round(week.days.reduce((sum, day) => sum + day.habitLogs
         .filter(log => h.ids.includes(log.habitId) && (!day.habitIds || day.habitIds.includes(log.habitId)))
         .reduce((daySum, log) => daySum + Number(log.value), 0), 0))
-      const done = hasGoal(h) ? total >= h.dailyGoal! : total > 0
-      const progress = `${fmtN(total)}${hasGoal(h) ? ` de ${fmtN(h.dailyGoal!)}` : ''}${h.unit ? ` ${h.unit}` : ''} esta semana`
+      const goal = hasGoal(h) ? h.dailyGoal : null
+      const done = goal !== null && total >= goal
+      const unit = h.unit ? ` ${h.unit}` : ''
+      const progress = total === 0
+        ? `Sin registros${goal !== null ? ` · Meta: ${fmtN(goal)}${unit}` : ''}`
+        : h.habitType === 'SI_NO'
+          ? `${fmtN(total)} ${total === 1 ? 'día registrado' : 'días registrados'}`
+          : `${fmtN(total)}${goal !== null ? ` de ${fmtN(goal)}` : ''}${unit}`
+      const status = goal === null ? 'Sin meta' : done ? 'Meta cumplida' : 'Pendiente'
       return <li key={h.id} className={`semana-habito${done ? ' semana-habito--ok' : ''}`}
-        aria-label={`${h.name}: ${progress}, ${done ? 'completado' : 'pendiente'}`}>
-        <span className="semana-habito__check" aria-hidden="true">{done && (
-          <svg viewBox="0 0 14 14"><path d="M3.5 7.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        )}</span>
+        aria-label={`${h.name}: ${progress}, ${status}`}>
         <span className="semana-habito__name">{h.name}</span>
+        <span className="semana-habito__estado">{status}</span>
         {h.countsFlexibleMeals && <span className="semana-habito__flexibles" aria-hidden="true">
           {Array.from({ length: Math.min(12, Math.max(Math.ceil(h.dailyGoal ?? 0), Math.ceil(total))) }, (_, index) =>
             <Miga key={index} aspect={index < total ? 'flexible' : 'empty'} />)}
