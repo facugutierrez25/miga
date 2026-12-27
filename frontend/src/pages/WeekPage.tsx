@@ -6,7 +6,7 @@ import BottomSheet from '../components/BottomSheet'
 import Segmented from '../components/Segmented'
 import Skeleton, { LoadingSkeleton } from '../components/Skeleton'
 import { mealStatus, mealAspect } from '../lib/mealStatus'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/authTypes'
 import Brand from '../components/Brand'
 import { useTitle } from '../hooks/useTitle'
@@ -277,17 +277,79 @@ function WeekCard({ week, todayISO, selected, onSelect }: {
 }
 
 // Exportar es solo descargar: el archivo queda en el celular y la persona lo manda a su nutri.
-function ExportDialog({ range, onExcel, onPdf, onClose }: {
-  range: string; onExcel: () => void; onPdf: () => void; onClose: () => void
+function ExportDialog({ range, week, today, onExcel, onPdf, onClose }: {
+  range: string; week: WeekSummaryDto; today: string; onExcel: () => void; onPdf: () => void; onClose: () => void
 }) {
+  const [preview, setPreview] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const previewHeading = useRef<HTMLHeadingElement>(null)
+  const previewTrigger = useRef<HTMLButtonElement>(null)
+  const hasPreviewed = useRef(false)
+  useEffect(() => {
+    if (preview) { hasPreviewed.current = true; previewHeading.current?.focus() }
+    else if (hasPreviewed.current) previewTrigger.current?.focus()
+  }, [preview])
+  const past = week.days.filter(day => day.date <= today)
+  const meals = past.flatMap(day => day.meals ?? []).filter(meal => meal.planned !== false)
+  const logged = meals.filter(meal => meal.status !== 'SIN_ANOTAR').length
+  const inPlan = meals.filter(meal => meal.status === 'EN_PLAN').length
+  const firstYear = week.weekStart.slice(0, 4)
+  const lastYear = week.weekEnd.slice(0, 4)
+  const years = firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`
+  const summary = [
+    `Miga · Semana del ${range} (${years})`,
+    ...(today < week.weekEnd ? [`Hasta el ${fullDate(today)}.`] : []),
+    meals.length ? `Comidas anotadas: ${logged} de ${meals.length}.` : 'Sin comidas previstas en el plan.',
+    ...(meals.length ? [`Comidas como el plan: ${inPlan} de ${meals.length}.`] : []),
+    ...past.map(day => `${shortDate(day.date)}: ${daySummary(day, false)}.`),
+    'El resumen no incluye las notas de las comidas ni los hábitos.',
+  ].join('\n')
+  const canShare = typeof navigator.share === 'function'
+  async function shareSummary() {
+    setSharing(true)
+    setFeedback('')
+    try {
+      await navigator.share({ text: summary })
+      onClose()
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setFeedback('No se pudo abrir el menú. Podés copiar el resumen.')
+      }
+    } finally { setSharing(false) }
+  }
+  async function copySummary() {
+    setFeedback('')
+    try {
+      await navigator.clipboard.writeText(summary)
+      setFeedback('Resumen copiado. Pegalo donde quieras enviarlo.')
+    } catch {
+      setFeedback('Seleccioná y copiá el texto del resumen manualmente.')
+    }
+  }
   return <BottomSheet title="Exportar para tu nutri" onClose={onClose}>
+        {!preview && <>
         <p className="semana-dialog__texto">
           La semana del {range}, con lo que escribiste en cada comida, cómo quedó y tus hábitos.
           Se descarga en tu celular y lo mandás vos: Miga no lo comparte con nadie.
         </p>
         <button type="button" className="semana-dialog__principal" onClick={onExcel}>Descargar planilla de Excel</button>
         <button type="button" className="semana-dialog__secundario" onClick={onPdf}>Descargar PDF</button>
-        <p className="semana-dialog__nota">PDF abre la impresión del navegador: elegí «Descargar PDF».</p>
+        <button type="button" className="semana-dialog__secundario" ref={previewTrigger}
+          onClick={() => { setPreview(true); setFeedback('') }}>Compartir resumen breve</button>
+        </>}
+        {preview && <section className="semana-dialog__resumen" aria-label="Vista previa del resumen">
+          <h3 ref={previewHeading} tabIndex={-1}>Vista previa</h3>
+          <p className="semana-dialog__nota">Revisá qué vas a compartir. Vos elegís a quién se lo mandás.</p>
+          <label htmlFor="semana-resumen-compartir">Resumen para compartir</label>
+          <textarea id="semana-resumen-compartir" readOnly value={summary} rows={7} />
+          {canShare && <button type="button" className="semana-dialog__principal" disabled={sharing}
+            onClick={() => void shareSummary()}>{sharing ? 'Abriendo…' : 'Compartir'}</button>}
+          <button type="button" className={canShare ? "semana-dialog__secundario" : "semana-dialog__principal"} disabled={sharing}
+            onClick={() => void copySummary()}>Copiar resumen</button>
+          <button type="button" className="semana-dialog__secundario" disabled={sharing} onClick={() => { setPreview(false); setFeedback('') }}>Volver a opciones</button>
+          {feedback && <p className="semana-dialog__nota" role="status">{feedback}</p>}
+        </section>}
   </BottomSheet>
 }
 
@@ -410,7 +472,7 @@ export default function WeekPage() {
           </>
         )}
         {exportOpen && week && (
-          <ExportDialog range={formatRange(week.weekStart, week.weekEnd)} onExcel={() => void download('xlsx')}
+          <ExportDialog key={week.weekStart} range={formatRange(week.weekStart, week.weekEnd)} week={week} today={today} onExcel={() => void download('xlsx')}
             onPdf={() => void download('pdf')} onClose={() => setExportOpen(false)} />
         )}
 

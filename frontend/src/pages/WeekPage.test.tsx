@@ -11,6 +11,7 @@ const render = (ui: ReactElement) => renderBase(<MemoryRouter>{ui}</MemoryRouter
 const defaultUseWeek = vi.mocked(useWeek).getMockImplementation()!
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   vi.mocked(useWeek).mockImplementation(defaultUseWeek)
 })
 
@@ -387,4 +388,56 @@ test('meta semanal cero distingue falta de registros de la meta configurada', ()
 test('hábito semanal sí/no informa días registrados, no un contador sin contexto', () => {
   renderProgress({ period: 'SEMANA', habitType: 'SI_NO', dailyGoal: null, unit: null }, [1, 0])
   expect(screen.getByRole('listitem', { name: 'Agua: 1 día registrado, Sin meta' })).toBeInTheDocument()
+})
+
+test('previsualiza y comparte explícitamente un resumen sin notas, identidad ni días futuros', async () => {
+  const share = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share }))
+  const data = defaultUseWeek('tok', 'user@miga.uy', '2026-10-26').data!
+  const tomorrow = { ...data.days[0], date: '2026-10-27', meals: [
+    { mealId: 11, name: 'Almuerzo', status: 'EN_PLAN' as const, planned: true,
+      noteText: 'Dato futuro privado' },
+  ] }
+  vi.mocked(useWeek).mockReturnValue({ ...defaultUseWeek('tok', 'user@miga.uy', '2026-10-26'),
+    data: { ...data, days: [...data.days, tomorrow] } })
+  render(<WeekPage />)
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir resumen breve' }))
+  const field = (screen.getByRole('textbox', { name: 'Resumen para compartir' }) as HTMLTextAreaElement)
+  expect(field.value).toContain('Comidas anotadas: 1 de 1.')
+  expect(field.value).toContain('Comidas como el plan: 0 de 1.')
+  expect(field.value).not.toContain('pan y café')
+  expect(field.value).not.toContain('user@miga.uy')
+  expect(field.value).not.toContain('Mar 27')
+  expect(screen.getByRole('heading', { name: 'Vista previa' })).toHaveFocus()
+  expect(share).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir' }))
+  await waitFor(() => expect(share).toHaveBeenCalledExactlyOnceWith({ text: field.value }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+})
+
+test('permite copiar el resumen cuando no hay menú nativo', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share: undefined, clipboard: { writeText } }))
+  render(<WeekPage />)
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir resumen breve' }))
+  expect(screen.queryByRole('button', { name: 'Compartir' })).not.toBeInTheDocument()
+  const field = (screen.getByRole('textbox', { name: 'Resumen para compartir' }) as HTMLTextAreaElement)
+  fireEvent.click(screen.getByRole('button', { name: 'Copiar resumen' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Resumen copiado')
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(field.value)
+})
+
+test('si se cancela compartir, conserva la vista previa y no copia el resumen', async () => {
+  const share = vi.fn().mockRejectedValue(new DOMException('cancel', 'AbortError'))
+  const writeText = vi.fn()
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share, clipboard: { writeText } }))
+  render(<WeekPage />)
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir resumen breve' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Compartir' })).toBeEnabled())
+  expect(screen.getByRole('textbox', { name: 'Resumen para compartir' })).toBeInTheDocument()
+  expect(writeText).not.toHaveBeenCalled()
 })
