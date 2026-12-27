@@ -40,6 +40,11 @@ function clearRequestCache() {
   cacheGeneration++
 }
 
+// Una aceptación de propuesta usa fetch privado sin caché; invalida el plan y los recursos normales.
+export function invalidateRequestCache() {
+  clearRequestCache()
+}
+
 function withCallerSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise
   if (signal.aborted) return Promise.reject(signal.reason ?? new DOMException('Solicitud cancelada.', 'AbortError'))

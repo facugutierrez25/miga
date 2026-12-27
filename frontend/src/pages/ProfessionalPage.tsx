@@ -1,3 +1,4 @@
+import ProfessionalProposalComposer from './professional/ProfessionalProposalComposer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { flushSync } from 'react-dom'
@@ -255,6 +256,8 @@ function PatientDetail({ token, initial, denied }: { token: string; initial: Pat
     {tab && tab !== 'plan' && available && !validRange && <p role="status" className="pro-muted">Elegí un período de hasta 7 días dentro de lo compartido.</p>}
     {tab && (tab === 'plan' || (available && validRange)) &&
       <PrivateSection key={`${tab}:${from}:${to}`} token={token} link={link} tab={tab} from={from} to={to} denied={denied} />}
+    {link.choices.proposePlan && <ProfessionalProposalComposer key={`${token}:${link.consentId}`}
+      token={token} patientId={link.patientId} consentId={link.consentId} />}
   </section>
 }
 
