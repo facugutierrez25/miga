@@ -18,6 +18,16 @@ class RateLimiterTest {
     }
 
     @Test
+    void feedbackHasItsOwnIpBudget() {
+        RateLimiter limiter = new RateLimiter(new RateLimiter.Props(true, 2, 2, 2, 1, 20));
+        for (int i = 0; i < 10; i++) {
+            assertThat(limiter.checkIp("/api/v1/feedback", "192.0.2.1")).isZero();
+        }
+        assertThat(limiter.checkIp("/api/v1/feedback", "192.0.2.1")).isEqualTo(3600);
+        assertThat(limiter.checkIp("/api/v1/users/login", "192.0.2.1")).isZero();
+    }
+
+    @Test
     void bucketsAreBoundedAndExpire() {
         AtomicLong clock = new AtomicLong();
         var store = new RateLimiter.BucketStore(1, Duration.ofMinutes(1), 2, clock::get);

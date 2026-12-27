@@ -39,12 +39,14 @@ public class RateLimiter {
     private final BucketStore register;
     private final BucketStore resend;
     private final BucketStore email;
+    private final BucketStore feedback;
 
     public RateLimiter(Props props) {
         this.props = props;
         login = new BucketStore(props.loginPerMinute(), Duration.ofMinutes(1), props.maxBuckets());
         register = new BucketStore(props.registerPerHour(), Duration.ofHours(1), props.maxBuckets());
         resend = new BucketStore(props.resendPerHour(), Duration.ofHours(1), props.maxBuckets());
+        feedback = new BucketStore(10, Duration.ofHours(1), props.maxBuckets());
         email = new BucketStore(10, Duration.ofMinutes(15), props.maxBuckets());
     }
 
@@ -55,6 +57,7 @@ public class RateLimiter {
         return switch (path) {
             case "/api/v1/users/login", "/api/v1/users/me" -> login.consume(ip) ? 0 : 60;
             case "/api/v1/users" -> register.consume(ip) ? 0 : 3600;
+            case "/api/v1/feedback" -> feedback.consume(ip) ? 0 : 3600;
             case "/api/v1/auth/resend-verification" -> resend.consume(ip) ? 0 : 3600;
             default -> 0;
         };

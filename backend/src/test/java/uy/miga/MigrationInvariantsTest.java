@@ -63,6 +63,7 @@ class MigrationInvariantsTest {
             assertTableExists(c, "meal_notes");
             assertTableExists(c, "plan_habits");
             assertTableExists(c, "habit_logs");
+            assertTableExists(c, "feedback");
             assertTableNotExists(c, "equivalences");
         }
     }
@@ -787,6 +788,26 @@ class MigrationInvariantsTest {
         try (Connection c = connect()) {
             assertThat(queryLong(c, "SELECT count(*) FROM food_rules WHERE alimento = 'Legacy flexible' AND tipo = 'FLEXIBLE' AND food_group_id IS NULL AND counts_flexible = false")).isEqualTo(1);
             assertThat(queryLong(c, "SELECT count(*) FROM food_entries WHERE meal_id = " + meal + " AND rule_type = 'FLEXIBLE' AND food_group_id IS NULL AND porciones IS NULL AND counts_flexible = false")).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void v43AddsFeedbackWithoutModifyingExistingPlanData() throws Exception {
+        buildFlyway("42").migrate();
+        long userId;
+        long planId;
+        try (Connection c = connect()) {
+            userId = insertUser(c, "feedback-test@example.test");
+            planId = insertPlan(c, userId);
+        }
+        buildFlyway(null).migrate();
+        try (Connection c = connect()) {
+            assertThat(queryLong(c, "SELECT count(*) FROM plans WHERE id=" + planId)).isEqualTo(1);
+            assertThat(queryLong(c, "SELECT count(*) FROM feedback")).isZero();
+            c.createStatement().execute("INSERT INTO feedback(user_id, category, message) VALUES (" +
+                userId + ", 'SUGGESTION', 'Mejora sintética')");
+            assertThat(queryLong(c, "SELECT count(*) FROM feedback_inbox WHERE status='PENDING'")).isEqualTo(1);
+            assertThat(queryLong(c, "SELECT count(*) FROM information_schema.columns WHERE table_name='feedback_inbox' AND column_name='user_id'")).isZero();
         }
     }
 
