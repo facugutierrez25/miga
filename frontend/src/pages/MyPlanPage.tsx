@@ -1,5 +1,4 @@
 import MealSheet from './plan/MealSheet'
-import Miga from '../components/Miga'
 import Skeleton, { LoadingSkeleton } from '../components/Skeleton'
 import { groupColor } from '../groupColors'
 import { useContext, useCallback, useEffect, useRef, useState } from 'react'
@@ -66,6 +65,16 @@ function localToPlan(meals: LocalMeal[], groups: PlanFoodGroupDto[]) {
 // Porciones con coma decimal (es-UY).
 function formatPortion(value: number) {
   return String(value).replace('.', ',')
+}
+
+const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+function formatMealDays(days?: number[] | null) {
+  if (!days?.length || days.length === 7) return ''
+  const sorted = [...new Set(days)].filter(d => d >= 1 && d <= 7).sort((a, b) => a - b)
+  if (sorted.length >= 3 && sorted.every((day, i) => day === sorted[0] + i)) {
+    return `${WEEKDAYS[sorted[0] - 1]} a ${WEEKDAYS[sorted.at(-1)! - 1].toLowerCase()}`
+  }
+  return sorted.map(d => WEEKDAYS[d - 1]).join(', ')
 }
 
 function formatDate(iso: string) {
@@ -220,6 +229,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   const [conflict, setConflict] = useState(false)
   const [sheetIndex, setSheetIndex] = useState<number | null>(null)
   const [showHistory, setShowHistory] = useState(false)
+  const [showTotals, setShowTotals] = useState(false)
   const [loadedPlan, setLoadedPlan] = useState(initialPlan)
   if (loadedPlan !== initialPlan) {
     setLoadedPlan(initialPlan)
@@ -345,7 +355,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
       <div className="mi-plan-body" aria-busy={confirming || rulesBusy}>
         {dataRouter && sheetIndex === null && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy} />}
         {tab === 'resumen' && !loading && !loadError && <>
-          <p>{savedPlan?.createdAt ? `Actualizado el ${formatDate(savedPlan.createdAt)}` : savedPlan ? 'Fecha de carga no disponible' : 'Todavía no tenés un plan'}. Tocá una comida para cambiarla.</p>
+          <p className="plan-updated">{savedPlan?.createdAt ? `Actualizado el ${formatDate(savedPlan.createdAt)}` : savedPlan ? 'Fecha de carga no disponible' : 'Todavía no tenés un plan'}</p>
 
 
         </>}
@@ -380,39 +390,64 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
           </LoadingSkeleton>
         ) : (
           <>
-            <div className="meal-list">
-            {meals.map((meal, i) => {
-              const total = Object.values(meal.portions).reduce((sum, n) => sum + n, 0)
-              return <button key={i} className="plan-comida" aria-label={'Editar ' + meal.name} onClick={() => editMeal(i)}>
-                <strong>{meal.name || 'Sin nombre'}</strong><span>{meal.time}</span>
-                <span className="plan-end">{total ? formatPortion(total) + (total === 1 ? ' porción' : ' porciones') : 'Sin porciones'} ›</span>
-                <span className="plan-dots" aria-hidden="true">{groups.flatMap((g, index) =>
-                  Array.from({ length: Math.ceil(meal.portions[g.id] ?? 0) }, (_, n) =>
-                    <span key={g.id + '-' + n} style={{ '--crumb-color': groupColor(g, index) } as React.CSSProperties}><Miga aspect={(meal.portions[g.id] ?? 0) - n < 1 ? 'half' : 'full'} /></span>))}</span>
-                <span className="plan-description">{groups.filter(g => meal.portions[g.id] > 0).map(g => formatPortion(meal.portions[g.id]) + ' ' + g.name).join(' · ')}</span>
-              </button>
-            })}
-            <button className="btn-agregar" onClick={addMeal}>Agregar comida</button>
-            </div>
+            <section className="plan-section" aria-labelledby="plan-meals-title">
+              <h2 id="plan-meals-title">Tus comidas</h2>
+              <p className="plan-hint">Tocá una comida para editarla.</p>
+              <div className="meal-list">
+                {meals.map((meal, i) => {
+                  const mealGroups = groups.filter(g => meal.portions[g.id] > 0)
+                  const days = formatMealDays(meal.weekdays)
+                  return <button key={i} className="plan-comida" aria-label={'Editar ' + meal.name}
+                    aria-describedby={[`plan-meal-meta-${i}`, ...(mealGroups.length
+                      ? mealGroups.map(g => `plan-meal-group-${i}-${g.id}`) : [`plan-meal-portions-${i}`])].join(' ')} onClick={() => editMeal(i)}>
+                    <span className="plan-meal-heading">
+                      <strong>{meal.name || 'Sin nombre'}</strong>
+                      <span className="plan-meal-meta" id={`plan-meal-meta-${i}`}>{[meal.time, days].filter(Boolean).join(' · ')}</span>
+                    </span>
+                    <span className="plan-chevron" aria-hidden="true">›</span>
+                    <span className="plan-portions" id={`plan-meal-portions-${i}`}>
+                      {mealGroups.length ? mealGroups.map(g => <span key={g.id} className="plan-portion" id={`plan-meal-group-${i}-${g.id}`}
+                        style={{ '--chip-dot': groupColor(g, groups.indexOf(g)) } as React.CSSProperties}>
+                        {formatPortion(meal.portions[g.id])} {g.name}
+                      </span>) : <span>Sin porciones</span>}
+                    </span>
+                  </button>
+                })}
+                <button className="btn-agregar" onClick={addMeal}><span aria-hidden="true">+</span> Agregar comida</button>
+              </div>
+            </section>
             {fromWizard && <button className="btn-confirmar" onClick={() => confirmPlan(meals, true)}>Listo, ir a Hoy</button>}
 
             {tab === 'resumen' && <>
-            <h2>Tu día completo{hasWeekdayRestrictions ? ` · hoy, ${today.toLocaleDateString('es-UY', { weekday: 'long' })}` : ''}</h2>
-            <div className="plan-totals">{groups.map((g, index) => {
-              const total = todayMeals.reduce((sum, meal) => sum + (meal.portions[g.id] ?? 0), 0)
-              return <div key={g.id}><span>{g.name}</span><span className="plan-dots" aria-hidden="true">
-                {Array.from({ length: Math.ceil(total) }, (_, n) => <span key={n} style={{ '--crumb-color': groupColor(g, index) } as React.CSSProperties}><Miga aspect={total - n < 1 ? 'half' : 'full'} /></span>)}
-              </span><span>{formatPortion(total)}</span></div>
-            })}</div>
-            <div className="plan-summary-links">
-            {([['foods', 'Tus alimentos', counts?.foods], ['habits', 'Hábitos', counts?.habits], ['groups', 'Grupos', groups.length]] as const).map(([section, label, count]) =>
-              <button key={section} data-summary-target={section} aria-label={`Ver ${label.toLocaleLowerCase()}, ${count ?? 'cargando'}`} onClick={() => {
-                summaryTrigger.current = section
-                setRulesSection(section)
-                setTab('rules')
-              }}><span>{label} ({count ?? '…'})</span><span aria-hidden="true">›</span></button>)}
-            <button onClick={() => setShowHistory(value => !value)}><strong>Planes anteriores</strong><span>{planHistory.length} ›</span></button>
-          </div></>}
+              <section className="plan-section" aria-labelledby="plan-totals-title">
+                <h2 id="plan-totals-title" className="plan-totals-title">
+                  <button type="button" aria-expanded={showTotals} aria-controls="plan-totals-panel"
+                    onClick={() => setShowTotals(value => !value)}>
+                    <span>Tu día completo{hasWeekdayRestrictions ? ` · hoy, ${today.toLocaleDateString('es-UY', { weekday: 'long' })}` : ''}</span>
+                    <span className="plan-chevron" aria-hidden="true">{showTotals ? '⌄' : '›'}</span>
+                  </button>
+                </h2>
+                <div id="plan-totals-panel" className="plan-totals" hidden={!showTotals}>{groups.map((g, index) => {
+                  const total = todayMeals.reduce((sum, meal) => sum + (meal.portions[g.id] ?? 0), 0)
+                  return <div key={g.id}>
+                    <span className="plan-portion" style={{ '--chip-dot': groupColor(g, index) } as React.CSSProperties}>{g.name}</span>
+                    <strong>{formatPortion(total)}</strong>
+                  </div>
+                })}</div>
+              </section>
+              <section className="plan-section" aria-labelledby="plan-settings-title">
+                <h2 id="plan-settings-title">Ajustes del plan</h2>
+                <div className="plan-summary-links">
+                  {([['foods', 'Tus alimentos y equivalencias', counts?.foods], ['habits', 'Hábitos', counts?.habits], ['groups', 'Grupos', groups.length]] as const).map(([section, label, count]) =>
+                    <button key={section} data-summary-target={section} aria-label={`Ver ${label.toLocaleLowerCase()}, ${count ?? 'cargando'}`} onClick={() => {
+                      summaryTrigger.current = section
+                      setRulesSection(section)
+                      setTab('rules')
+                    }}><span>{label}</span><span className="plan-link-count">{count ?? '…'} <span aria-hidden="true">›</span></span></button>)}
+                  <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory(value => !value)}><span>Planes anteriores</span><span className="plan-link-count">{planHistory.length} <span aria-hidden="true">{showHistory ? '⌄' : '›'}</span></span></button>
+                </div>
+              </section>
+            </>}
             {error && sheetIndex === null && <p className="plan-error" role="alert">{error}</p>}
 
             {conflict && sheetIndex === null && (
