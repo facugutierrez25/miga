@@ -7,6 +7,7 @@ import AppLayout from './components/AppLayout'
 import LandingPage from './pages/LandingPage'
 import ScrollToTop from './components/ScrollToTop'
 import SearchMetadata from './components/SearchMetadata'
+import { captureInitialProfessionalBeta } from './pages/professionalBetaMemory'
 import { captureInitialProfessionalInvitation } from './pages/professionalInvitationMemory'
 
 const RELOAD_KEY = 'miga-chunk-reload'
@@ -58,6 +59,7 @@ function AuthLayout() {
 }
 
 if (import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true') captureInitialProfessionalInvitation()
+if (import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true' && import.meta.env.VITE_PROFESSIONAL_ACCREDITATION_ENABLED === 'true') captureInitialProfessionalBeta()
 
 const router = createBrowserRouter(createRoutesFromElements(
   <Route element={<Suspense fallback={<LoadingSkeleton label="Cargando…" />}><ScrollToTop /><SearchMetadata /><Outlet /></Suspense>}>

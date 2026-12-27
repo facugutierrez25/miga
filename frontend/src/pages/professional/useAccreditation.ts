@@ -17,7 +17,8 @@ export function useAccreditation(token: string) {
           setStatus(prev => {
             // Una consulta iniciada antes del POST no debe reemplazar la revisión nueva.
             if (prev?.revision && (next.revision ?? 0) < prev.revision && next.status !== 'ADMIN') return prev
-            return prev?.status === next.status && prev.revision === next.revision ? prev : next
+            return prev?.status === next.status && prev.revision === next.revision && prev.membership === next.membership &&
+              prev.admissionEnabled === next.admissionEnabled ? prev : next
           })
           setUnavailable(false)
         }

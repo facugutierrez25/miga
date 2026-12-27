@@ -79,7 +79,7 @@ export default function ProfessionalTrialCard({ token }: { token: string }) {
       <span className="pro-trial-chevron" aria-hidden="true">⌄</span>
     </summary>
     <div className="pro-trial-copy">
-      <h2>Tu cuenta profesional</h2>
+      <h2>{trial.state === 'BETA_INDEFINITE' ? 'Miga Profesional Beta' : 'Miga Profesional · Prueba'}</h2>
       {trial.state === 'BETA_INDEFINITE'
         ? <p className="pro-muted">Estás en la beta gratuita, sin fecha de vencimiento.</p>
         : trial.state === 'TRIAL_ACTIVE' && trial.endsAt
