@@ -70,6 +70,16 @@ class SessionIntegrationTest {
     }
 
     @Test
+    void passwordResetIsDisabledByDefault() throws Exception {
+        assertThat(context.getBeansOfType(PasswordResetController.class)).isEmpty();
+        assertThat(context.getBeansOfType(PasswordResetDispatcher.class)).isEmpty();
+        mockMvc.perform(post("/api/v1/auth/request-password-reset").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"test@example.test\"}")).andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"token\":\"invalid\",\"password\":\"Segura1234!\"}")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void login_setsSecureHttpOnlyCookieScopedToAuth() throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/users/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"email\": \"" + EMAIL + "\", \"password\": \"Segura1234!\" }"))

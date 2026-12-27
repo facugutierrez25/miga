@@ -29,6 +29,7 @@ public class EmailOutboxWorker {
     private final EmailOutboxJobRepository outboxRepository;
     private final VerificationTokenRepository tokenRepository;
     private final EmailService emailService;
+    private final PasswordResetService resets;
     private final TransactionTemplate transactions;
     private final Duration lease;
     private final Counter sentCounter;
@@ -40,12 +41,14 @@ public class EmailOutboxWorker {
     EmailOutboxWorker(EmailOutboxJobRepository outboxRepository,
                       VerificationTokenRepository tokenRepository,
                       EmailService emailService,
+                      PasswordResetService resets,
                       PlatformTransactionManager transactionManager,
                       MeterRegistry meterRegistry,
                       @Value("${app.email-outbox.lease-ms:300000}") long leaseMs) {
         this.outboxRepository = outboxRepository;
         this.tokenRepository = tokenRepository;
         this.emailService = emailService;
+        this.resets = resets;
         if (leaseMs <= 0) {
             throw new IllegalArgumentException("Outbox lease must be positive");
         }
@@ -89,8 +92,10 @@ public class EmailOutboxWorker {
             }
         }
 
-        transactions.executeWithoutResult(status ->
-                outboxRepository.deleteOldJobs(OffsetDateTime.now().minusDays(7)));
+        transactions.executeWithoutResult(status -> {
+            outboxRepository.deleteOldJobs(OffsetDateTime.now().minusDays(7));
+            resets.deleteExpired();
+        });
     }
 
     private void processJob(EmailOutboxJob job) {
@@ -101,7 +106,8 @@ public class EmailOutboxWorker {
                     .filter(value -> value.getExpiresAt().isAfter(OffsetDateTime.now()))
                     .filter(value -> job.getTokenId() == null || job.getTokenId().equals(value.getId()))
                     .map(VerificationToken::getToken).orElse(null))
-                : null;
+                : PasswordResetService.JOB.equals(job.getJobType())
+                    ? transactions.execute(status -> resets.tokenForJob(job.getUserId(), job.getTokenId())) : null;
         if (token == null) {
             recordResult(job, false, true);
             return;
@@ -109,7 +115,8 @@ public class EmailOutboxWorker {
 
         boolean sent = false;
         try {
-            emailService.sendVerificationEmail(job.getRecipient(), token);
+            if (PasswordResetService.JOB.equals(job.getJobType())) emailService.sendPasswordResetEmail(job.getRecipient(), token);
+            else emailService.sendVerificationEmail(job.getRecipient(), token);
             sent = true;
         } catch (Exception e) {
             log.warn("Fallo al entregar trabajo de email {}: {}",

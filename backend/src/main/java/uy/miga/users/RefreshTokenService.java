@@ -29,10 +29,12 @@ class RefreshTokenService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final RefreshTokenRepository repository;
+    private final UsersRepository users;
     private final Clock clock;
 
-    RefreshTokenService(RefreshTokenRepository repository) {
+    RefreshTokenService(RefreshTokenRepository repository, UsersRepository users) {
         this.repository = repository;
+        this.users = users;
         this.clock = Clock.systemUTC();
     }
 
@@ -40,17 +42,24 @@ class RefreshTokenService {
 
     @Transactional
     String issue(User user) {
+        // Lock user before touching any refresh row, matching password reset and account deletion.
+        User locked = users.findByIdForUpdate(user.getId()).orElseThrow(InvalidCredentialsException::new);
+        if (!locked.isEmailVerified() || locked.getAuthEpoch() != user.getAuthEpoch()) throw new InvalidCredentialsException();
         OffsetDateTime now = OffsetDateTime.now(clock);
         repository.deleteExpiredForUser(user.getId(), now);
-        return create(user, UUID.randomUUID(), now);
+        return create(locked, UUID.randomUUID(), now);
     }
 
     /** Rota el token: devuelve el usuario y un token nuevo, o vacío si no es válido. */
     @Transactional
     Optional<Rotation> rotate(String rawToken) {
         if (rawToken == null || rawToken.isBlank()) return Optional.empty();
+        String tokenHash = hash(rawToken);
+        Optional<User> owner = repository.findUserIdByHash(tokenHash).flatMap(users::findByIdForUpdate);
+        if (owner.isEmpty()) return Optional.empty();
+        User user = owner.get();
+        Optional<RefreshToken> found = repository.findForUpdate(tokenHash);
         OffsetDateTime now = OffsetDateTime.now(clock);
-        Optional<RefreshToken> found = repository.findForUpdate(hash(rawToken));
         if (found.isEmpty()) return Optional.empty();
         RefreshToken token = found.get();
         if (token.getRevokedAt() != null || !token.getExpiresAt().isAfter(now)) return Optional.empty();
@@ -61,10 +70,8 @@ class RefreshTokenService {
             }
             return Optional.empty();
         }
+        if (!user.isEmailVerified() || token.getAuthEpoch() != user.getAuthEpoch()) return Optional.empty();
         token.markUsed(now);
-        User user = token.getUser();
-        // isEmailVerified() inicializa el proxy: el controlador usa el usuario fuera de la transacción.
-        if (!user.isEmailVerified()) return Optional.empty();
         return Optional.of(new Rotation(user, create(user, token.getFamilyId(), now)));
     }
 
@@ -72,8 +79,10 @@ class RefreshTokenService {
     @Transactional
     void revoke(String rawToken) {
         if (rawToken == null || rawToken.isBlank()) return;
-        repository.findForUpdate(hash(rawToken))
-            .ifPresent(t -> repository.revokeFamily(t.getFamilyId(), OffsetDateTime.now(clock)));
+        String tokenHash = hash(rawToken);
+        repository.findUserIdByHash(tokenHash).flatMap(users::findByIdForUpdate).ifPresent(user ->
+            repository.findForUpdate(tokenHash)
+                .ifPresent(t -> repository.revokeFamily(t.getFamilyId(), OffsetDateTime.now(clock))));
     }
 
     private String create(User user, UUID family, OffsetDateTime now) {

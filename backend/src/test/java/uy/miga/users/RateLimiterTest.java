@@ -10,6 +10,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RateLimiterTest {
 
     @Test
+    void resetLimitsBothIpAndCanonicalEmailWithoutExhaustingLogin() {
+        RateLimiter limiter = new RateLimiter(new RateLimiter.Props(true, 2, 2, 2, 1, 20));
+        for (int i = 0; i < 2; i++) {
+            assertThat(limiter.checkIp("/api/v1/auth/request-password-reset", "192.0.2.1")).isZero();
+            assertThat(limiter.checkIp("/api/v1/auth/reset-password", "192.0.2.1")).isZero();
+        }
+        assertThat(limiter.checkIp("/api/v1/auth/request-password-reset", "192.0.2.1")).isEqualTo(3600);
+        assertThat(limiter.checkIp("/api/v1/auth/reset-password", "192.0.2.1")).isEqualTo(60);
+        assertThat(limiter.checkIp("/api/v1/users/login", "192.0.2.1")).isZero();
+        for (int i = 0; i < 3; i++) assertThat(limiter.allowResetEmail(" Test@example.com ")).isTrue();
+        assertThat(limiter.allowResetEmail("test@example.com")).isFalse();
+        assertThat(limiter.allowLoginEmail("test@example.com")).isTrue();
+    }
+
+    @Test
     void accountDeletionSharesLoginIpBudget() {
         RateLimiter limiter = new RateLimiter(new RateLimiter.Props(true, 2, 2, 2, 1, 20));
         assertThat(limiter.checkIp("/api/v1/users/login", "192.0.2.1")).isZero();

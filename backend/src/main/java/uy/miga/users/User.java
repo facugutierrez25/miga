@@ -37,6 +37,12 @@ class User {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "auth_epoch", nullable = false)
+    private long authEpoch;
+
+    long getAuthEpoch() { return authEpoch; }
+    void revokeSessions() { authEpoch++; }
+
     @Version
     private Long version;
 
