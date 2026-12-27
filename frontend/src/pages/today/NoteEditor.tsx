@@ -40,7 +40,7 @@ export function NoteEditor({ onCancelEdit, meal, textareaId, textareaRef, text, 
       aria-describedby={error ? `nota-error-${meal.id}` : undefined}
     />
 
-    {!loadingSuggestions && suggestions.length > 0 && !hasNote && (
+    {!loadingSuggestions && suggestions.length > 0 && !hasNote && !text.trim() && (
       <section className="nota-sugerencias" aria-labelledby={`sugerencias-${meal.id}`}>
         <h3 id={`sugerencias-${meal.id}`} className="nota-sugerencias__titulo">Lo de siempre</h3>
         {suggestions.map((s, i) => (
