@@ -49,3 +49,40 @@ test('webkit y error de permisos permiten seguir escribiendo', () => {
   expect(screen.getByRole('alert')).toHaveTextContent('Podés seguir escribiendo')
   expect(screen.getByRole('button', { name: 'Dictar', pressed: false })).toBeEnabled()
 })
+
+test('un evento tardío de un dictado fallido no interrumpe el siguiente', () => {
+  const transcript = vi.fn()
+  class SpeechRecognition {
+    onresult: ((event: { results: { transcript: string }[][] }) => void) | null = null
+    onerror: (() => void) | null = null
+    onend: (() => void) | null = null
+    start = vi.fn()
+    stop = vi.fn()
+    abort = vi.fn()
+    constructor() { sessions.push(this) }
+  }
+  const sessions: SpeechRecognition[] = []
+  vi.stubGlobal('SpeechRecognition', SpeechRecognition)
+  render(<DictationButton disabled={false} onTranscript={transcript} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Dictar' }))
+  const first = sessions[0]
+  act(() => first.onerror?.())
+  expect(screen.getByRole('alert')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Dictar' }))
+  const second = sessions[1]
+  expect(second.start).toHaveBeenCalledOnce()
+
+  act(() => {
+    first.onresult?.({ results: [[{ transcript: 'texto anterior' }]] })
+    first.onend?.()
+  })
+  expect(transcript).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Dejar de dictar', pressed: true })).toBeEnabled()
+  act(() => second.onresult?.({ results: [[{ transcript: 'texto nuevo' }]] }))
+  expect(transcript).toHaveBeenCalledExactlyOnceWith('texto nuevo')
+  fireEvent.click(screen.getByRole('button', { name: 'Dejar de dictar' }))
+  expect(second.stop).toHaveBeenCalledOnce()
+  act(() => second.onend?.())
+  expect(screen.getByRole('button', { name: 'Dictar', pressed: false })).toBeEnabled()
+})
