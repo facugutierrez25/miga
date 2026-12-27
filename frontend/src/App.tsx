@@ -46,6 +46,10 @@ const ProfessionalPage = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
 const ProfessionalInvitationPage = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
   ? lazyPage(() => import('./pages/ProfessionalInvitationPage')) : null
 
+const ProfessionalAccreditationPage = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true' &&
+  import.meta.env.VITE_PROFESSIONAL_ACCREDITATION_ENABLED === 'true'
+  ? lazyPage(() => import('./pages/professional/ProfessionalAccreditationPage')) : null
+
 function AuthLayout() {
   const { token, restoring } = useAuth()
   if (!token && restoring) return <main className="app-restoring" aria-busy="true" aria-label="Abriendo tu sesión" />
@@ -65,6 +69,7 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
     <Route path="/verificar-email" element={<VerifyEmailPage />} />
     {ProfessionalPage && <Route path="/profesional" element={<ProfessionalPage />} />}
+    {ProfessionalAccreditationPage && <Route path="/acceso-profesional" element={<ProfessionalAccreditationPage />} />}
     {ProfessionalInvitationPage && <Route path="/invitacion-profesional" element={<ProfessionalInvitationPage />} />}
     <Route element={<AuthLayout />}>
       <Route path="/hoy" element={<TodayPage />} />

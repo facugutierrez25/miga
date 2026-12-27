@@ -150,6 +150,14 @@
       ]
     },
     {
+      "source": "/acceso-profesional",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
       "source": "/profesional",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex" },

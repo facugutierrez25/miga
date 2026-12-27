@@ -13,6 +13,10 @@ import './ProfilePage.css'
 const ProfessionalLinksPanel = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
   ? lazy(() => import('./ProfessionalLinksPanel')) : null
 
+const ProfessionalAccreditationEntry = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true' &&
+  import.meta.env.VITE_PROFESSIONAL_ACCREDITATION_ENABLED === 'true'
+  ? lazy(() => import('./professional/ProfessionalAccreditationEntry')) : null
+
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'auto',  label: 'Automático' },
   { value: 'light', label: 'Claro'      },
@@ -89,6 +93,7 @@ export default function ProfilePage() {
           </Link></li>
         </ul>
 
+        {ProfessionalAccreditationEntry && token && <Suspense fallback={null}><ProfessionalAccreditationEntry key={token} token={token} /></Suspense>}
         {ProfessionalLinksPanel && token && <Suspense fallback={null}><ProfessionalLinksPanel key={token} token={token} /></Suspense>}
 
         {token && <section className="perfil-card" aria-label="Ayudanos a mejorar">
