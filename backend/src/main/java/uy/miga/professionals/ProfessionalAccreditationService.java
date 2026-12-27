@@ -24,7 +24,7 @@ class ProfessionalAccreditationService {
     enum Status { NONE, PENDING, APPROVED, DENIED, SUSPENDED, ADMIN }
     enum Action { APPROVE, DENY, SUSPEND }
     enum Reason { MSP_NOT_CONFIRMED, IDENTITY_NOT_CONFIRMED, ACCOUNT_CONFLICT, ACCESS_REVIEW }
-    record Own(Status status, String legalName, String registrationNumber, Long revision) {
+    record Own(Status status, String legalName, String registrationNumber, Long revision, ProfessionalTrialService.Membership membership, boolean admissionEnabled) {
         @Override public String toString() { return "OwnAccreditation[redacted]"; }
     }
     record Review(long subjectId, String legalName, String registrationNumber, String email,
@@ -40,29 +40,37 @@ class ProfessionalAccreditationService {
     private final ProfessionalIdentityService identities;
     private final ProfessionalInvitationOutbox outbox;
     private final Clock clock;
+    private final ProfessionalAdminAccess admins;
+    private final ProfessionalBetaAdmissionService beta;
     ProfessionalAccreditationService(JdbcTemplate jdbc, ProfessionalIdentityService identities,
-            ProfessionalInvitationOutbox outbox, Clock clock) {
-        this.jdbc = jdbc; this.identities = identities; this.outbox = outbox; this.clock = clock;
+            ProfessionalInvitationOutbox outbox, Clock clock, ProfessionalAdminAccess admins, ProfessionalBetaAdmissionService beta) {
+        this.jdbc = jdbc; this.identities = identities; this.outbox = outbox; this.clock = clock; this.admins=admins; this.beta=beta;
     }
 
     @Transactional
     Own own(String email) {
         Identity actor = actor(email);
-        if (actor.role() == Role.ADMIN) return new Own(Status.ADMIN, null, null, null);
+        if (admins.allowed(actor)) return new Own(Status.ADMIN, null, null, null, ProfessionalTrialService.Membership.FREE, beta.admissionEnabled());
         Request req = find(actor.id());
         if (req == null) {
             if (actor.role() != Role.PATIENT) throw unavailable();
-            return new Own(Status.NONE, null, null, null);
+            return new Own(Status.NONE, null, null, null, ProfessionalTrialService.Membership.FREE, beta.admissionEnabled());
         }
         if (req.status() == Status.APPROVED && (actor.role() != Role.NUTRITIONIST ||
                 !profileVerified(actor.id()))) throw unavailable();
-        return new Own(req.status(), req.legalName(), req.registration(), req.revision());
+        var membership = req.status()==Status.APPROVED
+            ? jdbc.query("select grant_kind from professional_trials where professional_id=?",
+                (rs,n)->"BETA_INDEFINITE".equals(rs.getString(1)) ? ProfessionalTrialService.Membership.PRO_BETA :
+                    ProfessionalTrialService.Membership.PRO_TRIAL, actor.id()).stream().findFirst()
+                    .orElseThrow(ProfessionalAccreditationService::unavailable)
+            : ProfessionalTrialService.Membership.FREE;
+        return new Own(req.status(), req.legalName(), req.registration(), req.revision(), membership, beta.admissionEnabled());
     }
 
     @Transactional
-    Own submit(String email, String legalName, String registration) {
+    Own submit(String email, String legalName, String registration, String invitationToken) {
         Identity actor = actor(email);
-        if (actor.role() != Role.PATIENT) throw unavailable();
+        if (actor.role() != Role.PATIENT || admins.allowed(actor)) throw unavailable();
         String name = normalizeName(legalName);
         String number = normalizeNumber(registration);
         Request existing = find(actor.id());
@@ -71,14 +79,17 @@ class ProfessionalAccreditationService {
         if (existing == null) {
             // No reutilizar perfiles legados o suspendidos: revisión cerrada.
             if (profileExists(actor.id())) throw unavailable();
+            beta.claim(actor, invitationToken);
             revision = 1;
             jdbc.update("""
                 insert into professional_accreditations(user_id,legal_name,registration_number,status,revision,submitted_at)
                 values (?,?,?,'PENDING',?,?)
                 """, actor.id(), name, number, revision, now);
         } else if (existing.status() == Status.PENDING && existing.legalName().equals(name) && existing.registration().equals(number)) {
-            return new Own(Status.PENDING, name, number, existing.revision());
+            if (!beta.claimed(actor)) throw unavailable();
+            return new Own(Status.PENDING, name, number, existing.revision(), ProfessionalTrialService.Membership.FREE, beta.admissionEnabled());
         } else if (existing.status() == Status.DENIED && !existing.reviewedAt().plusHours(24).isAfter(now)) {
+            beta.claim(actor, invitationToken);
             revision = existing.revision() + 1;
             jdbc.update("""
                 update professional_accreditations set legal_name=?,registration_number=?,status='PENDING',
@@ -86,13 +97,13 @@ class ProfessionalAccreditationService {
                 """, name, number, revision, now, actor.id());
         } else throw unavailable();
         event(actor.id(), actor.id(), revision, "REQUEST", null, false, false, now);
-        return new Own(Status.PENDING, name, number, revision);
+        return new Own(Status.PENDING, name, number, revision, ProfessionalTrialService.Membership.FREE, beta.admissionEnabled());
     }
 
     @Transactional
     Page list(String email, long after) {
         Identity admin = actor(email);
-        requireAdmin(admin);
+        admins.require(admin);
         if (after < 0) throw unavailable();
         // Sólo metadatos de acreditación: no planes, registros, ni datos de pacientes.
         List<Review> rows = jdbc.query("""
@@ -112,7 +123,7 @@ class ProfessionalAccreditationService {
         long adminId = identities.findId(email).orElseThrow(ProfessionalAccreditationService::unavailable);
         if (adminId == subjectId || subjectId <= 0 || revision <= 0 || action == null) throw unavailable();
         var pair = identities.lockPair(adminId, subjectId);
-        requireAdmin(identity(pair, adminId, email));
+        admins.require(identity(pair, adminId, email));
         Identity target = identity(pair, subjectId, null);
         Request req = find(subjectId);
         if (req == null || req.revision() != revision) throw unavailable();
@@ -121,13 +132,14 @@ class ProfessionalAccreditationService {
         switch (action) {
             case APPROVE -> {
                 if (req.status() != Status.PENDING || target.role() != Role.PATIENT ||
-                    !mspChecked || !holderChecked || reason != null || profileExists(subjectId)) throw unavailable();
+                    !mspChecked || !holderChecked || reason != null || profileExists(subjectId) || admins.allowed(target)) throw unavailable();
                 // El rol de paciente es necesario para consultar/revocar sus vínculos.
                 // No cambiarlo si aún comparte datos con otro profesional.
                 if (Boolean.TRUE.equals(jdbc.queryForObject("""
                     select exists(select 1 from professional_consents where patient_id=? and revoked_at is null)
                     """, Boolean.class, subjectId))) throw unavailable();
                 // Índice parcial único serializa aprobaciones del mismo registro.
+                beta.activate(target);
                 next = Status.APPROVED;
                 changeRequest(req, next, now);
                 jdbc.update("insert into professional_profiles(user_id,status,verified_at) values (?,'VERIFIED',?)", subjectId, now);
@@ -136,6 +148,7 @@ class ProfessionalAccreditationService {
             case DENY -> {
                 if (req.status() != Status.PENDING || target.role() != Role.PATIENT ||
                     reason == null || reason == Reason.ACCESS_REVIEW || mspChecked || holderChecked) throw unavailable();
+                beta.deny(subjectId);
                 next = Status.DENIED;
                 changeRequest(req, next, now);
             }
@@ -200,9 +213,6 @@ class ProfessionalAccreditationService {
     private static Identity identity(List<Identity> locked,long id,String email) {
         return locked.stream().filter(i->i.id()==id && i.verified() && (email==null || Objects.equals(i.email(),email)))
             .findFirst().orElseThrow(ProfessionalAccreditationService::unavailable);
-    }
-    private static void requireAdmin(Identity actor) {
-        if (actor.role()!=Role.ADMIN) throw unavailable();
     }
     private static String normalizeName(String value) {
         if (value == null || value.length()>160 || value.codePoints().anyMatch(Character::isISOControl)) throw unavailable();

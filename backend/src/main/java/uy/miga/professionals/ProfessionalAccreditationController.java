@@ -24,8 +24,9 @@ import java.util.Map;
 @ConditionalOnProperty(prefix = "app.professionals", name = {"enabled", "accreditation-enabled"}, havingValue = "true")
 class ProfessionalAccreditationController {
     private final ProfessionalAccreditationService service;
-    ProfessionalAccreditationController(ProfessionalAccreditationService service) { this.service = service; }
-    record Request(@NotBlank @Size(max=160) String legalName, @NotBlank @Size(max=32) String registrationNumber) {
+    private final ProfessionalBetaAdmissionService beta;
+    ProfessionalAccreditationController(ProfessionalAccreditationService service, ProfessionalBetaAdmissionService beta) { this.service = service; this.beta=beta; }
+    record Request(@NotBlank @Size(max=160) String legalName, @NotBlank @Size(max=32) String registrationNumber, @Size(max=43) String invitationToken) {
         @Override public String toString() { return "AccreditationRequest[redacted]"; }
     }
     record Cursor(@NotNull @PositiveOrZero Long after) {}
@@ -38,7 +39,7 @@ class ProfessionalAccreditationController {
     }
     @PostMapping ResponseEntity<?> submit(Authentication actor, @Valid @RequestBody Request request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .body(service.submit(actor.getName(), request.legalName(), request.registrationNumber()));
+            .body(service.submit(actor.getName(), request.legalName(), request.registrationNumber(), request.invitationToken()));
     }
     // Identificadores/metadatos de revisión no viajan en URL.
     @PostMapping("/admin/list") ResponseEntity<?> list(Authentication actor, @Valid @RequestBody Cursor cursor) {
@@ -47,6 +48,20 @@ class ProfessionalAccreditationController {
     @PostMapping("/admin/review") ResponseEntity<?> review(Authentication actor, @Valid @RequestBody Decision decision) {
         service.review(actor.getName(), decision.subjectId(), decision.revision(), decision.action(), decision.reason(),
             decision.mspChecked(), decision.holderChecked());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+    record BetaIssue(@NotBlank @Size(max=254) String email) {
+        @Override public String toString() { return "BetaIssue[redacted]"; }
+    }
+    record BetaRevoke(@Positive long id) {}
+    @PostMapping("/admin/beta/issue") ResponseEntity<?> issueBeta(Authentication actor,@Valid @RequestBody BetaIssue issue) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(beta.issue(actor.getName(),issue.email()));
+    }
+    @PostMapping("/admin/beta/list") ResponseEntity<?> listBeta(Authentication actor,@Valid @RequestBody Cursor cursor) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(beta.list(actor.getName(),cursor.after()));
+    }
+    @PostMapping("/admin/beta/revoke") ResponseEntity<?> revokeBeta(Authentication actor,@Valid @RequestBody BetaRevoke revoke) {
+        beta.revoke(actor.getName(),revoke.id());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
     @ExceptionHandler({ResponseStatusException.class, MethodArgumentNotValidException.class,

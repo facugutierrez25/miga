@@ -27,7 +27,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"app.professionals.enabled=true","app.professionals.accreditation-enabled=true"})
+@SpringBootTest(properties = {"app.professionals.enabled=true","app.professionals.accreditation-enabled=true","app.professionals.beta-admission-enabled=true"})
 @ActiveProfiles("test")
 class ProfessionalAccreditationIntegrationTest {
     private static final String PATH = "/api/v1/professional/accreditation";
@@ -38,6 +38,7 @@ class ProfessionalAccreditationIntegrationTest {
     @Autowired FilterChainProxy security;
     private final ObjectMapper json = new ObjectMapper();
     private MockMvc mvc;
+    private final java.util.Map<Long,String> invitations = new java.util.HashMap<>();
     record Account(long id,String email,String jwt) {}
 
     @BeforeEach void setup() {
@@ -62,7 +63,24 @@ class ProfessionalAccreditationIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
     }
     private ResultActions submit(Account who,String number) throws Exception {
-        return postAs(who,PATH,Map.of("legalName","Nombre Acreditado","registrationNumber",number));
+        String token=invitations.get(who.id());
+        String state=jdbc.queryForObject("select coalesce((select status from professional_accreditations where user_id=?),'NONE')",String.class,who.id());
+        if(token==null || "DENIED".equals(state)) {
+            if("DENIED".equals(state) && Boolean.TRUE.equals(jdbc.queryForObject(
+                "select reviewed_at <= now()-interval '24 hours' from professional_accreditations where user_id=?",Boolean.class,who.id()))) {
+                token=null;
+            }
+            if(token==null) {
+                token=issue(account("ADMIN"),who.email());
+                invitations.put(who.id(),token);
+            }
+        }
+        return postAs(who,PATH,Map.of("legalName","Nombre Acreditado","registrationNumber",number,"invitationToken",token));
+    }
+    private String issue(Account admin,String email) throws Exception {
+        return json.readTree(postAs(admin,PATH+"/admin/beta/issue",Map.of("email",email))
+            .andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CACHE_CONTROL,containsString("no-store")))
+            .andReturn().getResponse().getContentAsString()).path("token").asText();
     }
     private Map<String,Object> approve(Account target,long revision,boolean msp,boolean holder) {
         return Map.of("subjectId",target.id(),"revision",revision,"action","APPROVE","mspChecked",msp,"holderChecked",holder);
@@ -73,6 +91,38 @@ class ProfessionalAccreditationIntegrationTest {
     private void absent(ResultActions response) throws Exception {
         response.andExpect(status().isNotFound()).andExpect(header().string(HttpHeaders.CACHE_CONTROL,containsString("no-store")))
             .andExpect(jsonPath("$.error").value("Solicitud profesional no disponible."));
+    }
+    @Test void closedAdmissionRequiresValidEmailBoundLinkAndDelegatedAdminRemainsFree() throws Exception {
+        Account applicant=account("PATIENT"), wrong=account("PATIENT"), operator=account("PATIENT");
+        Map<String,Object> data=Map.of("legalName","Nombre Acreditado","registrationNumber","TEST"+applicant.id());
+        absent(postAs(applicant,PATH,data));
+        absent(postAs(operator,PATH+"/admin/beta/issue",Map.of("email",applicant.email())));
+        jdbc.update("insert into professional_admin_capabilities(user_id) values (?)",operator.id());
+        assertThat(role(operator)).isEqualTo("PATIENT");
+        getAs(operator,PATH).andExpect(jsonPath("$.status").value("ADMIN")).andExpect(jsonPath("$.membership").value("FREE"));
+        getAs(operator,"/api/v1/professional/patients").andExpect(status().isNotFound());
+        String first=issue(operator,applicant.email());
+        var claim=Map.of("legalName","Nombre Acreditado","registrationNumber","TEST"+applicant.id(),"invitationToken",first);
+        absent(postAs(wrong,PATH,claim));
+        long id=jdbc.queryForObject("select id from professional_beta_invitations where token_hash=?",Long.class,
+            context.getBean(ProfessionalInvitationTokenCodec.class).hash(first));
+        jdbc.update("update professional_beta_invitations set created_at=now()-interval '9 days',expires_at=now()-interval '1 day' where id=?",id);
+        absent(postAs(applicant,PATH,claim));
+        String next=issue(operator,applicant.email());
+        var valid=Map.of("legalName","Nombre Acreditado","registrationNumber","TEST"+applicant.id(),"invitationToken",next);
+        postAs(applicant,PATH,valid).andExpect(status().isOk()).andExpect(jsonPath("$.membership").value("FREE"));
+        assertThat(role(applicant)).isEqualTo("PATIENT");
+        assertThat(jdbc.queryForObject("select count(*) from professional_trials where professional_id=?",Long.class,applicant.id())).isZero();
+        long nextId=jdbc.queryForObject("select id from professional_beta_invitations where claimant_id=? and status='CLAIMED'",Long.class,applicant.id());
+        absent(postAs(wrong,PATH,valid));
+        postAs(operator,PATH+"/admin/beta/revoke",Map.of("id",nextId)).andExpect(status().isNoContent());
+        absent(postAs(operator,PATH+"/admin/review",approve(applicant,1,true,true)));
+        absent(postAs(applicant,PATH,valid));
+        jdbc.update("update users set email_verified=false where id=?",operator.id());
+        assertThat(jdbc.queryForObject("select count(*) from professional_admin_capabilities where user_id=?",Long.class,operator.id())).isZero();
+        jdbc.update("update users set email_verified=true where id=?",operator.id());
+        absent(postAs(operator,PATH+"/admin/beta/list",Map.of("after",0)));
+        assertThat(role(operator)).isEqualTo("PATIENT");
     }
     @Test void requestDoesNotPromoteAndOnlyEffectiveAdminCanApproveWithBothChecks() throws Exception {
         Account applicant=account("PATIENT"), admin=account("ADMIN"), stranger=account("PATIENT");
@@ -95,6 +145,7 @@ class ProfessionalAccreditationIntegrationTest {
         absent(postAs(admin,PATH+"/admin/review",approve(applicant,1,true,true)));
         assertThat(role(applicant)).isEqualTo("NUTRITIONIST");
         assertThat(jdbc.queryForObject("select count(*) from professional_trials where professional_id=?",Long.class,applicant.id())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select grant_kind from professional_trials where professional_id=?",String.class,applicant.id())).isEqualTo("BETA_INDEFINITE");
         getAs(applicant,PATH).andExpect(jsonPath("$.status").value("APPROVED")).andExpect(jsonPath("$.legalName").value("Nombre Acreditado"));
         jdbc.update("update users set first_name='Otro',last_name='Nombre' where id=?",applicant.id());
         getAs(applicant,PATH).andExpect(jsonPath("$.legalName").value("Nombre Acreditado"));

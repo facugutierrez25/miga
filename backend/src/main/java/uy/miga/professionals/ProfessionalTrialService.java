@@ -17,7 +17,8 @@ import java.time.OffsetDateTime;
 @ConditionalOnProperty(name = "app.professionals.enabled", havingValue = "true")
 class ProfessionalTrialService {
     enum State { BETA_INDEFINITE, TRIAL_ACTIVE, TRIAL_ENDED }
-    record Trial(State state, OffsetDateTime startedAt, OffsetDateTime endsAt) {}
+    enum Membership { FREE, PRO_BETA, PRO_TRIAL, PRO_PREMIUM }
+    record Trial(State state, OffsetDateTime startedAt, OffsetDateTime endsAt, Membership membership) {}
 
     private final JdbcTemplate jdbc;
     private final ProfessionalIdentityService identities;
@@ -49,7 +50,7 @@ class ProfessionalTrialService {
                 var end = rs.getObject("ends_at", OffsetDateTime.class);
                 State state = "BETA_INDEFINITE".equals(rs.getString("grant_kind")) ? State.BETA_INDEFINITE
                     : end.isAfter(OffsetDateTime.now(clock)) ? State.TRIAL_ACTIVE : State.TRIAL_ENDED;
-                return new Trial(state, start, end);
+                return new Trial(state, start, end, state == State.BETA_INDEFINITE ? Membership.PRO_BETA : Membership.PRO_TRIAL);
             }, id).stream().findFirst().orElseThrow(ProfessionalTrialService::unavailable);
     }
 
