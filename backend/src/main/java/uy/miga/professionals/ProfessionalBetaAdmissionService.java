@@ -126,6 +126,9 @@ class ProfessionalBetaAdmissionService {
             where claimant_id=? and recipient_digest=? and status='CLAIMED'
             """,OffsetDateTime.now(clock),who.id(),digest(who.email()))!=1) throw ProfessionalAccreditationService.unavailable();
     }
+    void cancelClaim(long user) {
+        jdbc.update("update professional_beta_invitations set status='REVOKED',closed_at=? where claimant_id=? and status='CLAIMED'",OffsetDateTime.now(clock),user);
+    }
     void deny(long user) {
         jdbc.update("update professional_beta_invitations set status='DENIED',closed_at=? where claimant_id=? and status='CLAIMED'",OffsetDateTime.now(clock),user);
     }

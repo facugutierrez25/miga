@@ -124,6 +124,20 @@ class ProfessionalAccreditationIntegrationTest {
         absent(postAs(operator,PATH+"/admin/beta/list",Map.of("after",0)));
         assertThat(role(operator)).isEqualTo("PATIENT");
     }
+    @Test void applicantCancellationConsumesLinkAndCannotBeApproved() throws Exception {
+        Account applicant=account("PATIENT"), admin=account("ADMIN");
+        String link=issue(admin,applicant.email());
+        var data=Map.of("legalName","Nombre Acreditado","registrationNumber","TEST"+applicant.id(),"invitationToken",link);
+        postAs(applicant,PATH,data).andExpect(status().isOk());
+        postAs(applicant,PATH+"/cancel",Map.of()).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        absent(postAs(admin,PATH+"/admin/review",approve(applicant,1,true,true)));
+        absent(postAs(applicant,PATH,data));
+        String fresh=issue(admin,applicant.email());
+        postAs(applicant,PATH,Map.of("legalName","Nombre Nuevo","registrationNumber","TEST9","invitationToken",fresh))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(3));
+        absent(postAs(admin,PATH+"/admin/review",approve(applicant,1,true,true)));
+        assertThat(role(applicant)).isEqualTo("PATIENT");
+    }
     @Test void requestDoesNotPromoteAndOnlyEffectiveAdminCanApproveWithBothChecks() throws Exception {
         Account applicant=account("PATIENT"), admin=account("ADMIN"), stranger=account("PATIENT");
         mvc.perform(get(PATH)).andExpect(status().isUnauthorized());

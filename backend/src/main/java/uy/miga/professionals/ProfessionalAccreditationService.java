@@ -21,7 +21,7 @@ import java.util.Objects;
 @Service
 @ConditionalOnProperty(prefix = "app.professionals", name = {"enabled", "accreditation-enabled"}, havingValue = "true")
 class ProfessionalAccreditationService {
-    enum Status { NONE, PENDING, APPROVED, DENIED, SUSPENDED, ADMIN }
+    enum Status { NONE, PENDING, APPROVED, DENIED, SUSPENDED, CANCELLED, ADMIN }
     enum Action { APPROVE, DENY, SUSPEND }
     enum Reason { MSP_NOT_CONFIRMED, IDENTITY_NOT_CONFIRMED, ACCOUNT_CONFLICT, ACCESS_REVIEW }
     record Own(Status status, String legalName, String registrationNumber, Long revision, ProfessionalTrialService.Membership membership, boolean admissionEnabled) {
@@ -64,7 +64,7 @@ class ProfessionalAccreditationService {
                     ProfessionalTrialService.Membership.PRO_TRIAL, actor.id()).stream().findFirst()
                     .orElseThrow(ProfessionalAccreditationService::unavailable)
             : ProfessionalTrialService.Membership.FREE;
-        return new Own(req.status(), req.legalName(), req.registration(), req.revision(), membership, beta.admissionEnabled());
+        return new Own(req.status(), req.status()==Status.CANCELLED ? null : req.legalName(), req.status()==Status.CANCELLED ? null : req.registration(), req.revision(), membership, beta.admissionEnabled());
     }
 
     @Transactional
@@ -88,7 +88,7 @@ class ProfessionalAccreditationService {
         } else if (existing.status() == Status.PENDING && existing.legalName().equals(name) && existing.registration().equals(number)) {
             if (!beta.claimed(actor)) throw unavailable();
             return new Own(Status.PENDING, name, number, existing.revision(), ProfessionalTrialService.Membership.FREE, beta.admissionEnabled());
-        } else if (existing.status() == Status.DENIED && !existing.reviewedAt().plusHours(24).isAfter(now)) {
+        } else if ((existing.status() == Status.DENIED && !existing.reviewedAt().plusHours(24).isAfter(now)) || existing.status() == Status.CANCELLED) {
             beta.claim(actor, invitationToken);
             revision = existing.revision() + 1;
             jdbc.update("""
@@ -101,6 +101,22 @@ class ProfessionalAccreditationService {
     }
 
     @Transactional
+    Own cancelOwn(String email) {
+        Identity actor=actor(email);
+        if(actor.role()!=Role.PATIENT || admins.allowed(actor)) throw unavailable();
+        Request req=find(actor.id());
+        if(req==null || req.status()!=Status.PENDING) throw unavailable();
+        beta.cancelClaim(actor.id());
+        var now=OffsetDateTime.now(clock);
+        // Retain revision to prevent stale admin decisions against a later
+        // request. Clear submitted identity from the withdrawn row.
+        changeRequest(req,Status.CANCELLED,now);
+        jdbc.update("update professional_accreditations set legal_name='Retirada',registration_number='WITHDRAWN' where user_id=?",actor.id());
+        event(actor.id(),actor.id(),req.revision()+1,"CANCEL",null,false,false,now);
+        return new Own(Status.CANCELLED,null,null,req.revision()+1,ProfessionalTrialService.Membership.FREE,beta.admissionEnabled());
+    }
+
+    @Transactional
     Page list(String email, long after) {
         Identity admin = actor(email);
         admins.require(admin);
@@ -109,7 +125,7 @@ class ProfessionalAccreditationService {
         List<Review> rows = jdbc.query("""
             select a.user_id,a.legal_name,a.registration_number,u.email,a.status,a.revision,a.submitted_at,a.reviewed_at
             from professional_accreditations a join users u on u.id=a.user_id
-            where a.user_id>? order by a.user_id limit 21
+            where a.user_id>? and a.status<>'CANCELLED' order by a.user_id limit 21
             """, (rs,n) -> new Review(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),
                 Status.valueOf(rs.getString(5)),rs.getLong(6),rs.getObject(7,OffsetDateTime.class),
                 rs.getObject(8,OffsetDateTime.class)), after);

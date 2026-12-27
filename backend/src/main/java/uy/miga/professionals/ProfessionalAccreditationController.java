@@ -41,6 +41,9 @@ class ProfessionalAccreditationController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .body(service.submit(actor.getName(), request.legalName(), request.registrationNumber(), request.invitationToken()));
     }
+    @PostMapping("/cancel") ResponseEntity<?> cancel(Authentication actor) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.cancelOwn(actor.getName()));
+    }
     // Identificadores/metadatos de revisión no viajan en URL.
     @PostMapping("/admin/list") ResponseEntity<?> list(Authentication actor, @Valid @RequestBody Cursor cursor) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(actor.getName(), cursor.after()));

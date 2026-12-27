@@ -23,6 +23,13 @@ CREATE UNIQUE INDEX ux_professional_beta_claim ON professional_beta_invitations(
 CREATE INDEX ix_professional_beta_recipient ON professional_beta_invitations(recipient_digest,created_at);
 CREATE INDEX ix_professional_beta_expiry ON professional_beta_invitations(expires_at);
 
+-- Ampliación aditiva de estados para retiro voluntario; conservar versión
+-- evita que una revisión vieja apruebe una solicitud posterior.
+ALTER TABLE professional_accreditations DROP CONSTRAINT professional_accreditations_status_check,
+    ADD CHECK (status IN ('PENDING','APPROVED','DENIED','SUSPENDED','CANCELLED'));
+ALTER TABLE professional_accreditation_events DROP CONSTRAINT professional_accreditation_events_action_check,
+    ADD CHECK (action IN ('REQUEST','APPROVE','DENY','SUSPEND','CANCEL'));
+
 -- Los otorgamientos V46 existentes siguen intactos. El catálogo representa los
 -- niveles (Premium no disponible), independientemente de permisos o cobros.
 CREATE TABLE miga_membership_catalog (
