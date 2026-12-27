@@ -156,3 +156,10 @@
   opacity: .6;
   cursor: default;
 }
+
+.perfil-update {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  font-size: 15px;
+}
