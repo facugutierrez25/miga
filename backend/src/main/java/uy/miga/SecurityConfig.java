@@ -36,7 +36,8 @@ class SecurityConfig {
                         "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness",
                         "/api/v1/users", "/api/v1/users/login",
                         "/api/v1/auth/verify", "/api/v1/auth/resend-verification",
-                        "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                        "/api/v1/auth/refresh", "/api/v1/auth/logout",
+                        "/api/v1/auth/request-password-reset", "/api/v1/auth/reset-password").permitAll()
                 // Métricas e info son operativas: solo con la clave X-Ops-Key, nunca con un JWT de paciente.
                 .requestMatchers("/actuator/**").access(new OpsKeyAuthorizationManager(opsApiKey))
                 .anyRequest().authenticated())

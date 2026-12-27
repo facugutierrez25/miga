@@ -13,6 +13,9 @@ import java.util.UUID;
 
 interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
+    @Query("select t.user.id from RefreshToken t where t.tokenHash = :hash")
+    Optional<Long> findUserIdByHash(@Param("hash") String hash);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from RefreshToken t where t.tokenHash = :hash")
     Optional<RefreshToken> findForUpdate(@Param("hash") String hash);
@@ -20,6 +23,10 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
     @Modifying
     @Query("update RefreshToken t set t.revokedAt = :now where t.familyId = :family and t.revokedAt is null")
     int revokeFamily(@Param("family") UUID family, @Param("now") OffsetDateTime now);
+
+    @Modifying
+    @Query("update RefreshToken t set t.revokedAt = :now where t.user.id = :userId and t.revokedAt is null")
+    int revokeAll(@Param("userId") Long userId, @Param("now") OffsetDateTime now);
 
     @Modifying
     @Query("delete from RefreshToken t where t.user.id = :userId and t.expiresAt < :now")

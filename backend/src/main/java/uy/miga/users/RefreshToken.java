@@ -34,10 +34,16 @@ class RefreshToken {
     @Column(name = "revoked_at")
     private OffsetDateTime revokedAt;
 
+    @Column(name = "auth_epoch", nullable = false)
+    private long authEpoch;
+
+    long getAuthEpoch() { return authEpoch; }
+
     RefreshToken() {}
 
     RefreshToken(User user, String tokenHash, UUID familyId, OffsetDateTime createdAt, OffsetDateTime expiresAt) {
         this.user = user;
+        this.authEpoch = user.getAuthEpoch();
         this.tokenHash = tokenHash;
         this.familyId = familyId;
         this.createdAt = createdAt;

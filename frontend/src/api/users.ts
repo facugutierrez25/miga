@@ -64,3 +64,17 @@ export async function deleteMe(token: string, password: string): Promise<void> {
     },
   })
 }
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await apiRequest('/api/v1/auth/request-password-reset', {
+    method: 'POST', body: { email }, errorMessage: 'No pudimos enviar la solicitud. Intentá de nuevo.',
+    errorMessages: { 429: 'Demasiados intentos. Intentá más tarde.' },
+  })
+}
+
+export async function resetPassword(token: string, password: string): Promise<void> {
+  await apiRequest('/api/v1/auth/reset-password', {
+    method: 'POST', body: { token, password }, errorMessage: 'No pudimos cambiar la contraseña. Intentá de nuevo.',
+    errorMessages: { 400: 'El enlace venció o no es válido. Pedí uno nuevo.', 429: 'Demasiados intentos. Intentá más tarde.' },
+  })
+}
