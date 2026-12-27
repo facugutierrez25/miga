@@ -1,0 +1,20 @@
+.plan-import { min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.plan-import p { margin: 0 0 12px; line-height: 1.5; }
+.plan-import fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
+.plan-import fieldset p { margin: 0; }
+.plan-import label { display: grid; gap: 6px; font-weight: 600; }
+.plan-import textarea { width: 100%; box-sizing: border-box; min-height: 144px; resize: vertical; border: 1px solid var(--control-border); background: var(--bg); color: var(--ink); border-radius: 12px; padding: 12px; font: inherit; font-size: 16px; }
+.plan-import details { padding: 0 12px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.plan-import summary { min-height: 44px; display: list-item; padding: 10px 0; cursor: pointer; box-sizing: border-box; font-weight: 600; }
+.plan-import pre { white-space: pre-wrap; font: inherit; margin: 8px 0 0; }
+.plan-import__hint { font-size: 14px; color: var(--text-secondary); }
+.plan-import__preview { display: grid; gap: 10px; }
+.plan-import__preview h3 { margin: 0; font-size: 17px; }
+.plan-import__preview ul { padding: 0; list-style: none; margin: 0; }
+.plan-import__preview li { border-top: 1px solid var(--line); display: grid; gap: 4px; padding: 12px 0; }
+.plan-import__preview li span { color: var(--text-secondary); font-size: 14px; }
+.plan-import [role="alert"] { border: 1px solid var(--control-border); border-radius: 12px; padding: 12px; }
+.plan-import [role="alert"] ul { padding-left: 20px; margin: 8px 0; }
+.plan-import [role="alert"] button { min-height: 44px; }
+
+.plan-import__edit { min-height: 44px; background: transparent; border: 1px solid var(--control-border); color: var(--ink); border-radius: 12px; font: inherit; cursor: pointer; }
