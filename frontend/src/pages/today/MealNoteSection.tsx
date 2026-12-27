@@ -14,7 +14,7 @@ import {
   type NoteInterpretationDto,
   type PatchItemResultDto,
 } from '../../api/records'
-import { NoteEditor } from './NoteEditor'
+import { MAX_NOTE_LENGTH, NoteEditor } from './NoteEditor'
 import { UnderstoodSheet, UnderstoodItems } from './UnderstoodSheet'
 import { fmt, type GroupInfo } from './helpers'
 import { mealStatus } from '../../lib/mealStatus'
@@ -199,6 +199,11 @@ export const MealNoteSection = memo(function MealNoteSection({
 
   async function handleSave(value = text) {
     if (!meal.id || !value.trim() || saveInFlight.current || conflict) return
+    if (value.trim().length > MAX_NOTE_LENGTH) {
+      // Una sugerencia o un dictado no deben saltarse la validación del editor.
+      editDraft(() => value)
+      return
+    }
     saveInFlight.current = true
     dirty.current = true
     const submittedRevision = draftRevision.current
