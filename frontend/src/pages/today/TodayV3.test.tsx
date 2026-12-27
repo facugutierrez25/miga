@@ -201,6 +201,19 @@ test('fecha pasada desde URL, título largo y navegación', async () => {
   expect((await screen.findAllByRole('heading', { name: /sábado, 7 de noviembre/ }))[0]).toBeInTheDocument()
 })
 
+test('desde un día pasado vuelve a hoy en un toque, elige la comida actual y conserva el borrador anterior', async () => {
+  setup('/hoy?fecha=2026-11-08')
+  fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'borrador de ayer' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a hoy' }))
+  expect(await screen.findByRole('heading', { name: 'Cena', level: 2 })).toBeVisible()
+  expect(mockGetDayRecord).toHaveBeenCalledWith('tok', '2026-11-09', expect.anything())
+  expect(screen.queryByRole('button', { name: 'Volver a hoy' })).not.toBeInTheDocument()
+  expect(screen.getByRole('textbox')).toHaveValue('')
+  expect(mockSaveNote).not.toHaveBeenCalled()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Día anterior' })[0])
+  expect(await screen.findByRole('textbox')).toHaveValue('borrador de ayer')
+})
+
 test('guardar mantiene el panel abierto y el reloj luego sigue la nueva comida pendiente', async () => {
   mockSaveNote.mockResolvedValue({ status: 'REGISTRADA', noteId: 1, version: 1, text: 'leche', date: '2026-11-09', mealId: 1, items: [], entries: [], comparison: [] })
   setup('/hoy', '08:00')
