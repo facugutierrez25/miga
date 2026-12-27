@@ -195,9 +195,12 @@ export default function ProfessionalAccreditationPage() {
   const [invite,setInvite]=useState(()=>betaFromHash(location.hash)||initialProfessionalBetaToken())
   const { token, restoring, logout } = useAuth()
   useLayoutEffect(()=>{
+    // También cubre una nueva invitación abierta en una pestaña que ya estaba
+    // en esta ruta (navegación al fragmento sin recargar el documento).
+    if(location.hash) setInvite(betaFromHash(location.hash))
     if(window.location.hash||window.location.search)window.history.replaceState(window.history.state,'',window.location.pathname)
     clearInitialProfessionalBeta()
-  },[])
+  },[location.key,location.hash])
   useEffect(()=>{
     const clear=()=>flushSync(()=>setInvite(''))
     window.addEventListener('pagehide',clear)
