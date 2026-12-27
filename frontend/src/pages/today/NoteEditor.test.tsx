@@ -254,3 +254,24 @@ test('el dictado que supera el límite conserva todo el texto sin enviar una not
   expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
   expect(mockSaveNote).not.toHaveBeenCalled()
 })
+
+
+test('ajustar una comida habitual rellena y enfoca el borrador sin guardarlo hasta confirmar', async () => {
+  mockGetMyPlan.mockResolvedValue(planWithMeal)
+  mockGetSuggestions.mockResolvedValue(['leche con pan'])
+  mockSaveNote.mockResolvedValue({
+    status: 'REGISTRADA', noteId: 1, version: 1, text: 'mate con pan',
+    date: emptyDay.date, mealId: 1, items: [], entries: [], comparison: [],
+  })
+  renderToday()
+  await openNote()
+  const draft = screen.getByRole('textbox', { name: '¿Qué comiste?' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ajustar: leche con pan' }))
+  expect(draft).toHaveValue('leche con pan')
+  expect(draft).toHaveFocus()
+  expect(mockSaveNote).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: 'Anotar: leche con pan' })).not.toBeInTheDocument()
+  fireEvent.change(draft, { target: { value: 'mate con pan' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  await waitFor(() => expect(mockSaveNote).toHaveBeenCalledExactlyOnceWith('tok', expect.any(String), 1, 'mate con pan', null))
+})
