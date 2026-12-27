@@ -217,6 +217,11 @@ function TodayContent() {
           {dateNavigation}
           <h1 className="hoy-desktop-saludo__titulo">{title}</h1>
         </div>
+        {!isToday && (
+          <button type="button" className="hoy-return-today" onClick={() => setDate(TODAY)}>
+            Volver a hoy
+          </button>
+        )}
         {loading ? (
           <LoadingSkeleton label="Cargando tu día…">
             <Skeleton />

@@ -90,6 +90,24 @@
   gap: var(--s4);
 }
 
+.hoy-return-today {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 var(--s3);
+  background: var(--surface-2);
+  color: var(--ink);
+  border: none;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hoy-return-today:hover {
+  background: var(--surface-3);
+}
+
 .hoy-intake-error {
   font-size: var(--fs-sm);
   color: var(--error);
