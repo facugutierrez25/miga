@@ -77,3 +77,35 @@ test('permite completar media porción sin agregar migas cuando ya hay 12', () =
   fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
   expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ portions: { 1: 10, 2: 2 } }))
 })
+
+test('ajusta porciones en décimas sin salir del intervalo de la API', () => {
+  const props = setup({ 1: 0.2, 2: 9.8 })
+  fireEvent.click(screen.getByRole('button', { name: 'Reducir Cereales' }))
+  expect(screen.getByLabelText('Porciones de Cereales')).toHaveTextContent(/^0$/)
+  expect(screen.getByRole('button', { name: 'Reducir Cereales' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Aumentar Frutas' }))
+  expect(screen.getByLabelText('Porciones de Frutas')).toHaveTextContent(/^10$/)
+  expect(screen.getByRole('button', { name: 'Aumentar Frutas' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ portions: { 1: 0, 2: 10 } }))
+})
+
+test('conserva décimas al ajustar una fracción existente', () => {
+  const props = setup({ 1: 1.2, 2: 0 })
+  fireEvent.click(screen.getByRole('button', { name: 'Reducir Cereales' }))
+  expect(screen.getByLabelText('Porciones de Cereales')).toHaveTextContent('0,7')
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ portions: { 1: 0.7, 2: 0 } }))
+})
+
+test('indica por qué no se puede quitar el último día seleccionado', () => {
+  setup()
+  fireEvent.click(screen.getByRole('button', { name: 'Lunes' }))
+  const wednesday = screen.getByRole('button', { name: 'Miércoles' })
+  expect(wednesday).toBeDisabled()
+  expect(wednesday).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('Elegí al menos un día de la semana.')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Martes' }))
+  expect(wednesday).toBeEnabled()
+  expect(screen.queryByText('Elegí al menos un día de la semana.')).not.toBeInTheDocument()
+})

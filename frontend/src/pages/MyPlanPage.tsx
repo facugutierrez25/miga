@@ -284,7 +284,10 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   async function saveSheet(meal: LocalMeal | null) {
     const next = meals.slice()
     if (meal) next.splice(sheetIndex!, sheetIndex! < meals.length ? 1 : 0, meal)
-    else next.splice(sheetIndex!, 1)
+    else {
+      if (next.length <= 1) return
+      next.splice(sheetIndex!, 1)
+    }
     await confirmPlan(next)
   }
 
@@ -491,7 +494,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
       </div>
       {sheetIndex !== null && <MealSheet
         meal={meals[sheetIndex] ?? { name: '', time: '', portions: emptyPortions(groups) }}
-        groups={groups} isNew={sheetIndex === meals.length} busy={confirming || reloading}
+        groups={groups} isNew={sheetIndex === meals.length} canDelete={meals.length > 1} busy={confirming || reloading}
         error={error} conflict={conflict} onReload={reloadPlan} onDirtyChange={setSheetDirty}
         onClose={() => { setSheetIndex(null); setSheetDirty(false); setError(null); setConflict(false) }}
         onSave={saveSheet} onDelete={() => saveSheet(null)}
