@@ -24,7 +24,9 @@ class ProfessionalAdminOverviewService {
     }
     record Conversion(LocalDate from,LocalDate to,Ratio claimed) {}
     record Usage(String status,long eligible,long optedIn,Long dau,Long wau,Long mau,Long inactive14,Long inactive30,
-                 Long observed90,Ratio return7,LocalDate returnFrom,LocalDate returnTo) {}
+                 Long observed90,Ratio return7,LocalDate returnFrom,LocalDate returnTo,
+                 LocalDate observedFrom,boolean complete7,boolean complete30) {}
+    private record Observed(long[] counts,LocalDate first){}
     record Week(LocalDate from,LocalDate to,long registrations){}
     record Overview(LocalDate date,Accounts accounts,Memberships memberships,Invitations invitations,Conversion conversion,Usage usage,List<Week> registrations){}
     private final JdbcTemplate jdbc;
@@ -113,10 +115,10 @@ class ProfessionalAdminOverviewService {
             """+ELIGIBLE+"""
             ) select count(*),count(c.user_id) from eligible e left join app_activity_consents c on c.user_id=e.id
             """,(rs,n)->new long[]{rs.getLong(1),rs.getLong(2)});
-        if(!activity.enabled())return new Usage("DISABLED",coverage[0],coverage[1],null,null,null,null,null,null,null,null,null);
+        if(!activity.enabled())return new Usage("DISABLED",coverage[0],coverage[1],null,null,null,null,null,null,null,null,null,null,false,false);
         // All day marks are filtered to retained calendar days and current
         // eligible opted-in accounts. No identities leave the query.
-        long[] data=jdbc.queryForObject("""
+        Observed observed=jdbc.queryForObject("""
             with eligible as (
             """+ELIGIBLE+"""
             ), observed as (
@@ -130,13 +132,18 @@ class ProfessionalAdminOverviewService {
             select count(*),count(*) filter(where last_day=?),
               count(*) filter(where last_day>=?),count(*) filter(where last_day>=?),
               count(*) filter(where last_day<?),count(*) filter(where last_day<?),
-              count(*) filter(where baseline and returned),count(*) filter(where baseline)
+              count(*) filter(where baseline and returned),count(*) filter(where baseline),min(first_day)
             from observed
-            """,(rs,n)->new long[]{rs.getLong(1),rs.getLong(2),rs.getLong(3),rs.getLong(4),rs.getLong(5),rs.getLong(6),rs.getLong(7),rs.getLong(8)},
+            """,(rs,n)->new Observed(new long[]{rs.getLong(1),rs.getLong(2),rs.getLong(3),rs.getLong(4),rs.getLong(5),rs.getLong(6),rs.getLong(7),rs.getLong(8)},rs.getObject(9,LocalDate.class)),
             day.minusDays(14),day.minusDays(8),day.minusDays(7),day.minusDays(1),day.minusDays(89),day,
             day,day.minusDays(6),day.minusDays(29),day.minusDays(13),day.minusDays(29));
-        if(data[0]==0)return new Usage("NO_HISTORY",coverage[0],coverage[1],null,null,null,null,null,0L,null,null,null);
-        return new Usage("AVAILABLE",coverage[0],coverage[1],data[1],data[2],data[3],data[4],data[5],data[0],
-            Ratio.of(data[6],data[7]),day.minusDays(14),day.minusDays(8));
+        long[] data=observed.counts();
+        if(data[0]==0)return new Usage("NO_HISTORY",coverage[0],coverage[1],null,null,null,null,null,0L,null,null,null,null,false,false);
+        LocalDate first=observed.first();
+        Long inactive14=first.isAfter(day.minusDays(14))?null:data[4];
+        Long inactive30=first.isAfter(day.minusDays(30))?null:data[5];
+        return new Usage("AVAILABLE",coverage[0],coverage[1],data[1],data[2],data[3],inactive14,inactive30,data[0],
+            Ratio.of(data[6],data[7]),day.minusDays(14),day.minusDays(8),first,
+            !first.isAfter(day.minusDays(6)),!first.isAfter(day.minusDays(29)));
     }
 }

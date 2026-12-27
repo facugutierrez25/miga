@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import ProfessionalAccreditationPage from './ProfessionalAccreditationPage'
 import ProfessionalAccreditationEntry from './ProfessionalAccreditationEntry'
 import { useAuth } from '../../auth/authTypes'
+import type { AdminOverview } from '../../api/adminMetrics'
 import type { OwnAccreditation, AccreditationReview } from '../../api/professionalAccreditation'
 
 vi.mock('../../auth/authTypes')
@@ -14,6 +15,14 @@ const own = (status: OwnAccreditation['status']): OwnAccreditation => ({
   status, legalName: status === 'PENDING' ? 'Nombre Ficticio' : null, registrationNumber: status === 'PENDING' ? 'TEST123' : null,
   revision: status === 'PENDING' ? 1 : null, admissionEnabled:true,
 })
+const overview: AdminOverview = {
+ date:'2026-12-27',accounts:{total:12,verified:8,new7:3,new30:10,professionals:2,linkedPeople:4},
+ memberships:{free:10,beta:2,trialActive:0,trialEnded:0,unknown:0,premium:0,premiumAvailable:false},
+ invitations:{open:1,claimed:1,activated:1,revoked:0,denied:0,expired:1,clinicalPending:0,clinicalAccepted:1,clinicalDeclined:0,clinicalCancelled:0,clinicalExpired:0},
+ conversion:{from:'2026-11-27',to:'2026-12-19',claimed:{numerator:1,denominator:3,percent:null}},
+ usage:{status:'DISABLED',eligible:8,optedIn:0,dau:null,wau:null,mau:null,inactive14:null,inactive30:null,observed90:null,return7:null,returnFrom:null,returnTo:null,observedFrom:null,complete7:false,complete30:false},
+ registrations:[{from:'2026-12-01',to:'2026-12-07',registrations:2},{from:'2026-12-08',to:'2026-12-14',registrations:3}],
+}
 let status: OwnAccreditation
 let rows: AccreditationReview[]
 let available: boolean
@@ -47,6 +56,7 @@ beforeEach(() => {
     if (!available) return reply({},404)
     if(url.pathname===root && init?.method==='GET') return reply(status)
     if(url.pathname===root && init?.method==='POST') {status=own('PENDING');return reply(status)}
+    if(url.pathname==='/api/v1/professional/admin/overview') return status.status==='ADMIN'?reply(overview):reply({},404)
     if(url.pathname===root+'/admin/beta/list') return reply({invitations:[{id:91,status:'OPEN',createdAt:'2026-12-27T12:00:00Z',expiresAt:'2027-01-03T12:00:00Z'}],nextCursor:null,admissionEnabled:true})
     if(url.pathname===root+'/admin/beta/issue') return reply({id:91,token:INVITE,expiresAt:'2027-01-03T12:00:00Z'})
     if(url.pathname===root+'/admin/beta/revoke') return reply(null,204)
@@ -82,6 +92,7 @@ test('verified account request submits only minimal fields and cannot self-promo
 test('admin needs explicit two checks, revision, and separate suspension confirmation',async()=>{
   status=own('ADMIN')
   render(route())
+  fireEvent.click(await screen.findByRole('button',{name:'Acreditaciones'}))
   fireEvent.click(await screen.findByRole('button',{name:'Revisar Profesional Ficticio'}))
   const approve=screen.getByRole('button',{name:'Aprobar acreditación'})
   expect(approve).toBeDisabled()
@@ -104,6 +115,8 @@ test('admin needs explicit two checks, revision, and separate suspension confirm
 test('blur clears admin metadata and focus rechecks capability before exposing it again',async()=>{
   status=own('ADMIN')
   render(route())
+  expect(await screen.findByText('Medición de uso desactivada')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button',{name:'Acreditaciones'}))
   expect(await screen.findByText('Profesional Ficticio')).toBeInTheDocument()
   act(()=>window.dispatchEvent(new Event('blur')))
   expect(screen.queryByText('Profesional Ficticio')).not.toBeInTheDocument()
@@ -128,6 +141,7 @@ test('regular free account cannot open an accreditation form without invitation'
 test('admin creates one link, sees it once, closes it and revokes with confirmation',async()=>{
   status=own('ADMIN')
   render(route())
+  fireEvent.click(await screen.findByRole('button',{name:'Invitaciones'}))
   fireEvent.change(await screen.findByLabelText('Email del nutricionista'),{target:{value:'beta@example.test'}})
   fireEvent.click(screen.getByRole('button',{name:'Crear enlace de beta'}))
   expect(await screen.findByLabelText('Enlace privado')).toHaveValue(window.location.origin+'/acceso-profesional#beta='+INVITE)
@@ -150,4 +164,16 @@ test('admin sees personal free membership and separate administration entry', as
   render(<MemoryRouter><ProfessionalAccreditationEntry token={SESSION}/></MemoryRouter>)
   expect(await screen.findByText('Miga Gratis')).toBeInTheDocument()
   expect(screen.getByRole('link',{name:/Administración de Miga/})).toHaveAttribute('href','/acceso-profesional')
+})
+
+test('overview is the admin default, shows disabled usage and suppresses small cohort ratios',async()=>{
+  status=own('ADMIN');render(route())
+  expect(await screen.findByText('Cuentas totales')).toBeInTheDocument()
+  expect(screen.getByText('Medición de uso desactivada')).toBeInTheDocument()
+  expect(screen.getByText(/porcentaje no disponible/)).toBeInTheDocument()
+  expect(screen.getByRole('button',{name:'Resumen'})).toHaveAttribute('aria-pressed','true')
+  expect(sent('/admin/list')).toHaveLength(0)
+  expect(screen.queryByText('Profesional Ficticio')).not.toBeInTheDocument()
+  act(()=>window.dispatchEvent(new Event('blur')))
+  expect(screen.queryByText('Cuentas totales')).not.toBeInTheDocument()
 })

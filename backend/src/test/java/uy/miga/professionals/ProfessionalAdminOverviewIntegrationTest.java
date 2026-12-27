@@ -139,6 +139,8 @@ class ProfessionalAdminOverviewIntegrationTest {
         assertThat(result.usage().mau()).isEqualTo(6);
         assertThat(result.usage().inactive14()).isEqualTo(1);
         assertThat(result.usage().inactive30()).isEqualTo(1);
+        assertThat(result.usage().complete7()).isTrue();
+        assertThat(result.usage().complete30()).isTrue();
         assertThat(result.conversion().claimed().denominator()-before.conversion().claimed().denominator()).isEqualTo(2);
         assertThat(result.conversion().claimed().numerator()-before.conversion().claimed().numerator()).isEqualTo(1);
         assertThat(result.conversion().claimed().percent()).isNull();
@@ -167,6 +169,12 @@ class ProfessionalAdminOverviewIntegrationTest {
         activity.setPreference(person.email(),true,AppActivityService.CONSENT_VERSION);
         activity.mark(person.email());activity.mark(person.email());
         assertThat(count(person)).isEqualTo(1);
+        var fresh=metrics.overview(admin.email()).usage();
+        assertThat(fresh.observedFrom()).isEqualTo(DAY);
+        assertThat(fresh.complete7()).isFalse();
+        assertThat(fresh.complete30()).isFalse();
+        assertThat(fresh.inactive14()).isNull();
+        assertThat(fresh.inactive30()).isNull();
         assertThat(jdbc.queryForObject("select activity_day from app_activity_days where user_id=?",LocalDate.class,person.id())).isEqualTo(DAY);
         clock.now.set(BASE.plusSeconds(3600)); // local midnight
         activity.mark(person.email());

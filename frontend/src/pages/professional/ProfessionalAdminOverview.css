@@ -1,0 +1,31 @@
+.admin-overview { display: grid; gap: var(--s4); min-width: 0; }
+.admin-subtitle { color: var(--text-secondary); font-size: var(--fs-sm); line-height: 20px; }
+.admin-overview .accreditation-card + .accreditation-card { margin-top: 0; }
+.admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin-block: var(--s3); }
+.admin-metric { background: var(--surface-2); border-radius: var(--radius-control); padding: var(--s3); min-width: 0; }
+.admin-metric dt { font-size: var(--fs-sm); color: var(--text-secondary); line-height: 20px; }
+.admin-metric dd { margin: var(--s1) 0 0; color: var(--ink); font: 700 clamp(1.5rem, 6vw, 2rem)/1.2 var(--font-display); overflow-wrap: anywhere; }
+.admin-metric small, .admin-rate small { display: block; margin-top: var(--s1); color: var(--text-secondary); font-size: var(--fs-cap); line-height: 18px; }
+.admin-chart-title { margin-top: var(--s4); }
+.admin-chart { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s2); }
+.admin-chart li { display: grid; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-width: 0; }
+.admin-chart li span { color: var(--text-secondary); font-size: var(--fs-cap); line-height: 18px; }
+.admin-chart progress { width: 100%; min-width: 0; height: 12px; accent-color: var(--ink); }
+.admin-list { margin-block: var(--s2); }
+.admin-list div { display:flex; justify-content: space-between; align-items: baseline; gap: var(--s2); border-bottom: 1px solid var(--line); padding: var(--s2) 0; }
+.admin-list dt { min-width: 0; font-size: var(--fs-sm); line-height: 20px; }
+.admin-list dd { text-align: right; margin: 0; font-weight: 600; font-size: var(--fs-sm); }
+.admin-rate, .admin-note { border-radius: var(--radius-control); padding: var(--s3); background: var(--surface-2); margin-block: var(--s3); }
+.admin-rate > strong { display: block; font: 700 1.75rem/1.2 var(--font-display); }
+.admin-rate > span { display: block; margin-top: var(--s1); font-weight: 600; }
+.admin-note p { color: var(--text-secondary); font-size: var(--fs-sm); }
+.admin-tabs { display: flex; flex-wrap: wrap; gap: var(--s1); margin-bottom: var(--s4); padding: var(--s1); background: var(--surface-2); border-radius: var(--radius-control); }
+.admin-tabs button { flex: 1 1 auto; min-height: 44px; padding: var(--s2); border: 1px solid transparent; border-radius: var(--radius-control); font: 600 14px/20px var(--font-body); color: var(--ink); background: transparent; cursor: pointer; }
+.admin-tabs button[aria-pressed=true] { background: var(--surface); border-color: var(--control-border); }
+.admin-tabs button:focus-visible { outline-offset: 2px; outline: 2px solid var(--ink); }
+@media (max-width: 340px) { .admin-grid { gap: var(--s1); } .admin-metric { padding: var(--s2); } }
+
+.accreditation-body.admin-body { max-width: 64rem; }
+.accreditation-shell:has(.admin-body) .accreditation-header { max-width: 64rem; }
+.admin-body > .accreditation-card { max-width: 40rem; margin-inline: auto; }
+@media (min-width: 768px) { .admin-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .admin-subtitle { grid-column: 1 / -1; } }

@@ -242,3 +242,7 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+.activity-preference { padding: var(--s4); }
+.activity-preference p { margin: var(--s2) 0; line-height: 1.5; }
+.activity-preference button { min-height: 44px; white-space: normal; }
