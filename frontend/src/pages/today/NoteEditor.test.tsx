@@ -207,3 +207,50 @@ test('una respuesta guardada no se reporta como error si falla la recarga del d�
   expect(screen.queryByText(/No se pudo guardar la respuesta/)).not.toBeInTheDocument()
 })
 
+
+test('conserva una nota pegada demasiado larga y permite guardarla al acortarla', async () => {
+  mockGetMyPlan.mockResolvedValue(planWithMeal)
+  const valid = 'a'.repeat(2000)
+  mockSaveNote.mockResolvedValue({
+    status: 'REGISTRADA', noteId: 1, version: 1, text: valid,
+    date: emptyDay.date, mealId: 1, items: [], entries: [], comparison: [],
+  })
+  renderToday()
+  await openNote()
+  const draft = screen.getByRole('textbox', { name: '¿Qué comiste?' })
+  fireEvent.change(draft, { target: { value: valid + 'b' } })
+  expect(draft).toHaveValue(valid + 'b')
+  expect(draft).toHaveAccessibleDescription(/Acortala para guardar.*2001 de 2000 caracteres/)
+  expect(draft).toHaveAttribute('aria-invalid', 'true')
+  const save = screen.getByRole('button', { name: 'Guardar' })
+  expect(save).toBeDisabled()
+  fireEvent.click(save)
+  expect(mockSaveNote).not.toHaveBeenCalled()
+  fireEvent.change(draft, { target: { value: valid + ' ' } })
+  expect(draft).not.toHaveAttribute('aria-invalid')
+  expect(draft).toHaveAccessibleDescription('2000 de 2000 caracteres')
+  expect(save).toBeEnabled()
+  fireEvent.click(save)
+  await waitFor(() => expect(mockSaveNote).toHaveBeenCalledWith('tok', expect.any(String), 1, valid, null))
+})
+
+test('el dictado que supera el límite conserva todo el texto sin enviar una nota inválida', async () => {
+  let result!: (event: unknown) => void
+  vi.stubGlobal('SpeechRecognition', class {
+    set onresult(handler: (event: unknown) => void) { result = handler }
+    start() {}
+    abort() {}
+  })
+  mockGetMyPlan.mockResolvedValue(planWithMeal)
+  renderToday()
+  await openNote()
+  const draft = screen.getByRole('textbox', { name: '¿Qué comiste?' })
+  const initial = 'a'.repeat(1999)
+  fireEvent.change(draft, { target: { value: initial } })
+  fireEvent.click(screen.getByRole('button', { name: 'Dictar', pressed: false }))
+  act(() => result({ results: [[{ transcript: 'pan' }]] }))
+  expect(draft).toHaveValue(initial + ' pan')
+  expect(draft).toHaveAccessibleDescription(/2003 de 2000 caracteres/)
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  expect(mockSaveNote).not.toHaveBeenCalled()
+})
