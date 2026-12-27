@@ -87,7 +87,7 @@ function Step0({
   )
 }
 
-function Step1({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
+function Step1({ onNext, onSkip, onImport }: { onNext: () => void; onSkip: () => void; onImport: () => void }) {
   return (
     <div className="ob-step">
       <div className="ob-step__content">
@@ -98,6 +98,7 @@ function Step1({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
       </div>
       <div className="ob-step__actions">
         <button className="btn-primary ob-btn" onClick={onNext}>Empezar</button>
+        <button className="btn-secondary ob-btn" onClick={onImport}>Importar plan desde texto</button>
         <button className="btn-skip" onClick={onSkip}>Cargar yo solo</button>
       </div>
     </div>
@@ -302,6 +303,7 @@ export default function OnboardingPage() {
           <Step1
             onNext={() => setStep(2)}
             onSkip={() => navigate('/mi-plan')}
+            onImport={() => navigate('/mi-plan', { state: { importPlan: true } })}
           />
         )}
         {step === 2 && (
