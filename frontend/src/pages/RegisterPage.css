@@ -163,6 +163,10 @@
   font-weight: 700;
 }
 
+.register-footer--privacy {
+  margin: 0 0 16px;
+}
+
 .register-footer__forgot {
   font-size: 13px;
   color: var(--muted) !important;

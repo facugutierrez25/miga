@@ -25,6 +25,12 @@ describe('RegisterPage', () => {
     expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeInTheDocument()
   })
 
+  it('enlaza privacidad y términos antes de crear cuenta', () => {
+    renderPage()
+    expect(screen.getByRole('link', { name: 'política de privacidad y términos' }))
+      .toHaveAttribute('href', '/privacidad')
+  })
+
   it('calls register and redirects on success', async () => {
     const user = userEvent.setup()
     vi.spyOn(usersApi, 'register').mockResolvedValue()
