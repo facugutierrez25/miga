@@ -7,9 +7,12 @@
 .meal-sheet button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .meal-sheet__days { display: flex; flex-wrap: wrap; gap: 4px; }
 .meal-sheet__days button[aria-pressed=true] { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+.meal-sheet__days button[aria-pressed=true]:disabled { opacity: 1; }
 .meal-sheet__portion { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .meal-sheet__portion > span:nth-child(2) { flex: 1; }
 .meal-sheet__portion output { min-width: 28px; text-align: center; }
 .meal-sheet__dot { width: 8px; height: 8px; border-radius: 50%; }
 .meal-sheet .meal-sheet__save { width: 100%; margin-top: 16px; background: var(--primary); color: var(--on-primary); }
 .meal-sheet .meal-sheet__delete { width: 100%; margin-top: 8px; background: transparent; color: var(--error); }
+
+.meal-sheet__hint { margin: 8px 0; font-size: 14px; color: var(--muted); }
