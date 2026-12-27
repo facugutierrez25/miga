@@ -108,7 +108,9 @@ test('guarda el plan completo con versión, días y las otras comidas intactas',
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 })
 test('agrega una comida desde la hoja vacía y elimina con confirmación', async () => {
-  setup()
+  const cena = { name: 'Cena', displayOrder: 2, portions: [{ foodGroupId: 1, portions: 1 }] }
+  mockGetMyPlan.mockResolvedValue({ ...planWithGroups, meals: [...planWithGroups.meals, cena] })
+  render(<MemoryRouter><MyPlanPage /></MemoryRouter>)
   await screen.findByText('Desayuno')
   fireEvent.click(screen.getByRole('button', { name: 'Agregar comida' }))
   expect(screen.getByLabelText('Nombre de la comida')).toHaveValue('')
@@ -117,9 +119,13 @@ test('agrega una comida desde la hoja vacía y elimina con confirmación', async
   fireEvent.click(screen.getByRole('button', { name: 'Editar Desayuno' }))
   fireEvent.click(screen.getByRole('button', { name: 'Eliminar comida' }))
   expect(mockSaveMyPlan).not.toHaveBeenCalled()
-  mockSaveMyPlan.mockResolvedValue({ ...planWithGroups, meals: [], version: 5 })
+  mockSaveMyPlan.mockResolvedValue({ ...planWithGroups, meals: [cena], version: 5 })
   fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
-  await waitFor(() => expect(mockSaveMyPlan).toHaveBeenCalledWith('tok', { clientVersion: 4, meals: [] }))
+  await waitFor(() => expect(mockSaveMyPlan).toHaveBeenCalledWith('tok', {
+    clientVersion: 4, meals: [expect.objectContaining({ name: 'Cena', displayOrder: 1 })],
+  }))
+  expect(await screen.findByRole('button', { name: 'Editar Cena' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Editar Desayuno' })).not.toBeInTheDocument()
 })
 test('un conflicto conserva la hoja y permite recargar', async () => {
   setup()
@@ -289,4 +295,16 @@ test('los días consecutivos se resumen sin ocultar en qué días toca la comida
   ] })
   render(<MemoryRouter><MyPlanPage /></MemoryRouter>)
   expect(await screen.findByRole('button', { name: 'Editar Desayuno' })).toHaveTextContent('Lun a vie')
+})
+
+test('no intenta guardar un plan vacío al editar la única comida', async () => {
+  setup()
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar Desayuno' }))
+  const remove = screen.getByRole('button', { name: 'Eliminar comida' })
+  expect(remove).toBeDisabled()
+  expect(remove).toHaveAccessibleDescription('Tu plan necesita al menos una comida. Agregá otra antes de eliminar esta.')
+  fireEvent.click(remove)
+  expect(mockSaveMyPlan).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
 })
