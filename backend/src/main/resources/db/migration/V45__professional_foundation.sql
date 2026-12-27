@@ -30,6 +30,8 @@ CREATE TABLE professional_consents (
     consent_version VARCHAR(32) NOT NULL,
     can_propose_plan BOOLEAN NOT NULL,
     can_share_summary BOOLEAN NOT NULL,
+    can_view_plan BOOLEAN NOT NULL,
+    can_view_meal_records BOOLEAN NOT NULL,
     accepted_at TIMESTAMPTZ NOT NULL,
     summary_from DATE NOT NULL,
     revoked_at TIMESTAMPTZ,

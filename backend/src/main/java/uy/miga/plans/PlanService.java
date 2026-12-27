@@ -270,6 +270,36 @@ public class PlanService {
 
     // ── API pública para módulos externos ─────────────────────────────────────
 
+    // Solo invocar después de autorización de lectura del plan, dentro de la misma transacción.
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Optional<ProfessionalPlanView> professionalCurrentPlan(Long userId) {
+        return plansRepository.findByUserIdAndCurrentTrue(userId).map(plan -> {
+            PlanDto dto = toDto(plan);
+            Map<Long, String> names = dto.foodGroups().stream()
+                .collect(Collectors.toMap(PlanFoodGroupDto::id, PlanFoodGroupDto::name));
+            return new ProfessionalPlanView(dto.createdAt(), plan.getLoggingMode(),
+                dto.meals().stream().map(meal -> new ProfessionalPlanView.Meal(meal.name(), meal.suggestedTime(),
+                    meal.weekdays(), meal.portions().stream().filter(portion -> names.containsKey(portion.foodGroupId()))
+                    .map(portion -> new ProfessionalPlanView.Portion(names.get(portion.foodGroupId()), portion.portions()))
+                    .toList())).toList());
+        });
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Map<Long, String> ownedMealNames(Long userId, Collection<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return mealRepository.findNamesForOwner(userId, ids).stream()
+            .collect(Collectors.toMap(row -> (Long) row[0], row -> (String) row[1]));
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Map<Long, String> ownedGroupNames(Long userId, Collection<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return groupRepository.findNamesForOwner(userId, ids).stream()
+            .collect(Collectors.toMap(row -> (Long) row[0], row -> (String) row[1]));
+    }
+
+
     @Transactional(readOnly = true)
     public List<PlanFoodGroupDto> getPlanFoodGroups(Long planId) {
         return toGroupDtos(groupRepository.findByPlanIdOrderByDisplayOrderAsc(planId));

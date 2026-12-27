@@ -14,6 +14,9 @@ interface MealRepository extends JpaRepository<Meal, Long> {
     @Query("SELECT DISTINCT m FROM Meal m LEFT JOIN FETCH m.portions WHERE m.plan.userId = :userId")
     List<Meal> fetchHistoryPortions(@Param("userId") Long userId);
 
+    @Query("select m.id, m.name from Meal m where m.plan.userId = :userId and m.id in :ids")
+    List<Object[]> findNamesForOwner(@Param("userId") Long userId, @Param("ids") java.util.Collection<Long> ids);
+
     Optional<Meal> findByIdAndPlan_UserId(Long id, Long userId);
     List<Meal> findByPlanIdOrderByDisplayOrderAsc(Long planId);
 }

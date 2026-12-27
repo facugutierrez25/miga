@@ -6,6 +6,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Collections;
 import java.util.Optional;
 
 /** Identidad efectiva desde la base; no usa el claim de rol del JWT. */
@@ -32,6 +35,22 @@ public class ProfessionalIdentityService {
             """, (rs, row) -> new Identity(rs.getLong("id"), rs.getString("email"),
             Role.valueOf(rs.getString("role")), rs.getBoolean("email_verified")), firstId, secondId);
     }
+
+    // Solo nombres de pacientes ya autorizados por el módulo profesional.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<Long, PatientName> minimumPatientNames(List<Long> patientIds) {
+        if (patientIds.isEmpty()) return Map.of();
+        if (patientIds.size() > 50) throw new IllegalArgumentException("Demasiados pacientes");
+        String placeholders = String.join(",", Collections.nCopies(patientIds.size(), "?"));
+        var rows = jdbc.query("select id, first_name from users where role = 'PATIENT' and email_verified "
+            + "and id in (" + placeholders + ")",
+            (rs, n) -> new PatientName(rs.getLong(1), rs.getString(2)), patientIds.toArray());
+        Map<Long, PatientName> names = new HashMap<>();
+        rows.forEach(row -> names.put(row.id(), row));
+        return Map.copyOf(names);
+    }
+
+    public record PatientName(long id, String firstName) {}
 
     public record Identity(long id, String email, Role role, boolean verified) {
         @Override public String toString() { return "Identity[redacted]"; }

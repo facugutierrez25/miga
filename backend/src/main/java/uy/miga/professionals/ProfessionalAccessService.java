@@ -24,11 +24,11 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 
-// Fundación interna, no hay controlador ni envío de correo. Activación y entrega requieren otra revisión.
+// Base privada y autorizaciones. Lecturas detrás del flag; no hay envío ni alta pública.
 @Service
 @ConditionalOnProperty(name = "app.professionals.enabled", havingValue = "true")
 class ProfessionalAccessService {
-    static final String CONSENT_VERSION = "miga-professional-v1";
+    static final String CONSENT_VERSION = "miga-professional-v2";
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcTemplate jdbc;
     private final ProfessionalIdentityService identities;
@@ -44,7 +44,12 @@ class ProfessionalAccessService {
     }
 
     // Scope elegido por el paciente, no por el emisor. No incorpora datos anteriores.
-    record Choices(boolean proposePlan, boolean weekSummary) {}
+    record Choices(boolean proposePlan, boolean weekSummary, boolean currentPlan, boolean mealRecords) {
+        // Las opciones nuevas no se asumen por permisos anteriores.
+        Choices(boolean proposePlan, boolean weekSummary) { this(proposePlan, weekSummary, false, false); }
+    }
+    record PatientLink(long consentId, long patientId, String firstName, Choices choices, LocalDate recordsFrom) {}
+    record PatientPage(List<PatientLink> patients, Long nextCursor) {}
     record IssuedInvitation(long id, String token) {
         @Override public String toString() { return "IssuedInvitation[id=" + id + ", token=redacted]"; }
     }
@@ -114,10 +119,10 @@ class ProfessionalAccessService {
         LocalDate summaryFrom = acceptedAt.atZoneSameInstant(clock.getZone()).toLocalDate().plusDays(1);
         long id = jdbc.queryForObject("""
             insert into professional_consents(invitation_id, professional_id, patient_id, consent_version,
-              can_propose_plan, can_share_summary, accepted_at, summary_from)
-            values (?, ?, ?, ?, ?, ?, ?, ?) returning id
+              can_propose_plan, can_share_summary, can_view_plan, can_view_meal_records, accepted_at, summary_from)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id
             """, Long.class, invitation.id(), professional.id(), patientId, version, choices.proposePlan(),
-            choices.weekSummary(), acceptedAt, summaryFrom);
+            choices.weekSummary(), choices.currentPlan(), choices.mealRecords(), acceptedAt, summaryFrom);
         jdbc.update("update professional_invitations set status = 'ACCEPTED' where id = ?", invitation.id());
         return id;
     }
@@ -172,9 +177,60 @@ class ProfessionalAccessService {
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     void requireSummary(String authenticatedEmail, long patientId, long consentId, LocalDate from, LocalDate to) {
         Consent consent = requireActive(authenticatedEmail, patientId, consentId);
-        if (!consent.choices().weekSummary() || from == null || to == null ||
-            from.isBefore(consent.summaryFrom()) || to.isBefore(from) || to.isAfter(LocalDate.now(clock)) ||
+        if (!consent.choices().weekSummary()) throw invalid();
+        requireAllowedRange(consent, from, to);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    void requireCurrentPlan(String email, long patientId, long consentId) {
+        if (!requireActive(email, patientId, consentId).choices().currentPlan()) throw invalid();
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    void requireMealRecords(String email, long patientId, long consentId, LocalDate from, LocalDate to) {
+        Consent consent = requireActive(email, patientId, consentId);
+        if (!consent.choices().mealRecords()) throw invalid();
+        requireAllowedRange(consent, from, to);
+    }
+
+    private void requireAllowedRange(Consent consent, LocalDate from, LocalDate to) {
+        if (from == null || to == null || from.isBefore(consent.summaryFrom()) ||
+            to.isBefore(from) || to.isAfter(LocalDate.now(clock)) ||
             java.time.temporal.ChronoUnit.DAYS.between(from, to) > 6) throw invalid();
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    PatientLink requireLink(String email, long patientId, long consentId) {
+        Consent consent = requireActive(email, patientId, consentId);
+        var patient = identities.minimumPatientNames(List.of(patientId)).get(patientId);
+        if (patient == null) throw invalid();
+        return new PatientLink(consent.id(), patientId, patient.firstName(), consent.choices(), consent.summaryFrom());
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    PatientPage listLinks(String email, long after, int limit) {
+        if (after < 0 || limit < 1 || limit > 50) throw invalid();
+        long actor = actorId(email);
+        // Lock del emisor para serializar revocación/aceptación. No tomar usuarios
+        // pacientes después (rompería el orden de locks); solo proyección mínima.
+        requireProfessional(identity(identities.lockPair(actor, actor), actor, email));
+        // La página se limita antes de leer nombres. El cursor avanza incluso si un
+        // paciente perdió su rol/verificación, sin revelar qué vínculo se filtró.
+        List<Consent> rows = jdbc.query("""
+            select id, invitation_id, professional_id, patient_id, consent_version,
+                   can_propose_plan, can_share_summary, can_view_plan, can_view_meal_records, summary_from, revoked_at
+            from professional_consents where professional_id = ? and revoked_at is null and id > ?
+            order by id limit ?
+            """, (rs, n) -> new Consent(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getString(5),
+                new Choices(rs.getBoolean(6), rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9)),
+                rs.getObject(10, LocalDate.class), rs.getObject(11, OffsetDateTime.class)), actor, after, limit + 1);
+        boolean more = rows.size() > limit;
+        List<Consent> page = rows.subList(0, Math.min(limit, rows.size()));
+        var names = identities.minimumPatientNames(page.stream().map(Consent::patientId).toList());
+        List<PatientLink> links = page.stream().filter(c -> names.containsKey(c.patientId()))
+            .map(c -> new PatientLink(c.id(), c.patientId(), names.get(c.patientId()).firstName(),
+                c.choices(), c.summaryFrom())).toList();
+        return new PatientPage(links, more ? page.getLast().id() : null);
     }
 
     private Consent requireActive(String email, long patientId, long consentId) {
@@ -184,11 +240,11 @@ class ProfessionalAccessService {
         requirePatient(identity(locked, patientId, null));
         Consent consent = jdbc.query("""
             select id, invitation_id, professional_id, patient_id, consent_version,
-                   can_propose_plan, can_share_summary, summary_from, revoked_at from professional_consents
+                   can_propose_plan, can_share_summary, can_view_plan, can_view_meal_records, summary_from, revoked_at from professional_consents
             where id = ? and professional_id = ? and patient_id = ? and revoked_at is null for update
             """, (rs, n) -> new Consent(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getString(5),
-                new Choices(rs.getBoolean(6), rs.getBoolean(7)), rs.getObject(8, LocalDate.class),
-                rs.getObject(9, OffsetDateTime.class)), consentId, actor, patientId).stream().findFirst()
+                new Choices(rs.getBoolean(6), rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9)), rs.getObject(10, LocalDate.class),
+                rs.getObject(11, OffsetDateTime.class)), consentId, actor, patientId).stream().findFirst()
             .orElseThrow(ProfessionalAccessService::invalid);
         return consent;
     }
@@ -241,12 +297,12 @@ class ProfessionalAccessService {
         // column solo recibe constantes internas, nunca inputs.
         return jdbc.query("""
             select id, invitation_id, professional_id, patient_id, consent_version,
-                   can_propose_plan, can_share_summary, summary_from, revoked_at from professional_consents
+                   can_propose_plan, can_share_summary, can_view_plan, can_view_meal_records, summary_from, revoked_at from professional_consents
             where
             """ + " " + column + " = ?" + (lock ? " for update" : ""),
             (rs, n) -> new Consent(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getString(5),
-                new Choices(rs.getBoolean(6), rs.getBoolean(7)), rs.getObject(8, LocalDate.class),
-                rs.getObject(9, OffsetDateTime.class)), id).stream().findFirst()
+                new Choices(rs.getBoolean(6), rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9)), rs.getObject(10, LocalDate.class),
+                rs.getObject(11, OffsetDateTime.class)), id).stream().findFirst()
             .orElseThrow(ProfessionalAccessService::invalid);
     }
     private String recipientDigest(String email) {

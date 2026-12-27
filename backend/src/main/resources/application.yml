@@ -48,10 +48,10 @@ app:
     log-links: ${MAIL_LOG_LINKS:false}
     connect-timeout-ms: ${MAIL_CONNECT_TIMEOUT_MS:5000}
     read-timeout-ms: ${MAIL_READ_TIMEOUT_MS:10000}
-  # Stage 1: migrate epoch and worker support before exposing reset endpoints.
+  # Stage 2: habilitar solo tras verificar migración V44 y backend compatible.
   password-reset:
-    enabled: false
-  # No hay rutas profesionales; habilitación de la base interna solo para pruebas.
+    enabled: true
+  # Rutas profesionales aisladas; deshabilitadas hasta revisión y aprobación.
   professionals:
     enabled: false
   email-outbox:
