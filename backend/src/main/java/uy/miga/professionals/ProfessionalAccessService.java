@@ -1,6 +1,5 @@
 package uy.miga.professionals;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,37 +9,31 @@ import org.springframework.web.server.ResponseStatusException;
 import uy.miga.users.ProfessionalIdentityService;
 import uy.miga.users.ProfessionalIdentityService.Identity;
 import uy.miga.users.Role;
+import uy.miga.users.ProfessionalInvitationOutbox;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 
-// Base privada y autorizaciones. Lecturas detrás del flag; no hay envío ni alta pública.
+// Base privada y autorizaciones detrás del flag; sin alta ni verificación pública.
 @Service
 @ConditionalOnProperty(name = "app.professionals.enabled", havingValue = "true")
 class ProfessionalAccessService {
     static final String CONSENT_VERSION = "miga-professional-v2";
-    private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcTemplate jdbc;
     private final ProfessionalIdentityService identities;
     private final Clock clock;
-    private final byte[] key;
+    private final ProfessionalInvitationTokenCodec codec;
+    private final ProfessionalInvitationOutbox outbox;
 
     ProfessionalAccessService(JdbcTemplate jdbc, ProfessionalIdentityService identities, Clock clock,
-                              @Value("${jwt.secret}") String key) {
+                              ProfessionalInvitationTokenCodec codec, ProfessionalInvitationOutbox outbox) {
         this.jdbc = jdbc;
         this.identities = identities;
         this.clock = clock;
-        this.key = key.getBytes(StandardCharsets.UTF_8);
+        this.codec = codec;
+        this.outbox = outbox;
     }
 
     // Scope elegido por el paciente, no por el emisor. No incorpora datos anteriores.
@@ -50,6 +43,11 @@ class ProfessionalAccessService {
     }
     record PatientLink(long consentId, long patientId, String firstName, Choices choices, LocalDate recordsFrom) {}
     record PatientPage(List<PatientLink> patients, Long nextCursor) {}
+    record InvitationPreview(String professionalName, String professionalEmail, String consentVersion,
+                             OffsetDateTime expiresAt, LocalDate recordsFrom) {}
+    record MyProfessionalLink(long consentId, String professionalName, boolean professionalVerified,
+                              Choices choices, LocalDate recordsFrom) {}
+    record MyProfessionalPage(List<MyProfessionalLink> links, Long nextCursor) {}
     record IssuedInvitation(long id, String token) {
         @Override public String toString() { return "IssuedInvitation[id=" + id + ", token=redacted]"; }
     }
@@ -67,7 +65,11 @@ class ProfessionalAccessService {
         if (recipientEmail == null || recipientEmail.length() > 254 ||
             !recipientEmail.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+") ||
             recipientEmail.equals(professional.email())) throw invalid();
-        String recipient = recipientDigest(recipientEmail);
+        String recipient = codec.recipient(recipientEmail);
+        String globalRecipient = codec.rateRecipient(recipientEmail);
+        // Serializa el límite global entre profesionales/instancias sin guardar email
+        // en la tabla de invitación. La identidad exacta del enlace sigue intacta.
+        jdbc.query("select pg_advisory_xact_lock(?)", rs -> { return null; }, codec.rateLock(globalRecipient));
         OffsetDateTime now = OffsetDateTime.now(clock);
         jdbc.update("""
             update professional_invitations set status = 'EXPIRED'
@@ -82,14 +84,83 @@ class ProfessionalAccessService {
             select count(*) from professional_invitations where professional_id = ? and created_at > ?
             """, Long.class, actor, now.minusDays(1));
         if (count == null || count >= 10) throw conflict();
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        Long globalCount = jdbc.queryForObject("""
+            select count(*) from professional_invitations where recipient_rate_digest = ? and created_at > ?
+            """, Long.class, globalRecipient, now.minusDays(1));
+        boolean recentGlobal = Boolean.TRUE.equals(jdbc.queryForObject("""
+            select exists(select 1 from professional_invitations where recipient_rate_digest = ? and created_at > ?)
+            """, Boolean.class, globalRecipient, now.minusMinutes(2)));
+        if (globalCount == null || globalCount >= 5 || recentGlobal) throw conflict();
+        if (identities.findId(recipientEmail).filter(id -> activeConsent(actor, id)).isPresent()) throw conflict();
+        String nonce = codec.nonce();
+        String token = codec.token(nonce);
         long id = jdbc.queryForObject("""
-            insert into professional_invitations(professional_id, recipient_digest, token_hash, status, created_at, expires_at)
-            values (?, ?, ?, 'PENDING', ?, ?) returning id
-            """, Long.class, actor, recipient, hash(token), now, now.plusHours(48));
+            insert into professional_invitations(professional_id, recipient_digest, recipient_rate_digest, nonce,
+              token_hash, status, created_at, expires_at)
+            values (?, ?, ?, ?, ?, 'PENDING', ?, ?) returning id
+            """, Long.class, actor, recipient, globalRecipient, nonce, codec.hash(token), now, now.plusHours(48));
+        outbox.enqueue(actor, id, recipientEmail);
         return new IssuedInvitation(id, token);
+    }
+
+    @Transactional
+    InvitationPreview preview(String authenticatedEmail, String token) {
+        Invitation preliminary = lookupInvitation(token, false);
+        long patientId = actorId(authenticatedEmail);
+        List<Identity> locked = identities.lockPair(preliminary.professionalId(), patientId);
+        Identity patient = identity(locked, patientId, authenticatedEmail);
+        Identity professional = identity(locked, preliminary.professionalId(), null);
+        requirePatient(patient);
+        requireProfessional(professional);
+        Invitation invitation = lookupInvitation(token, true);
+        if (!patientTarget(invitation, patient) || !"PENDING".equals(invitation.status()) ||
+            !invitation.expiresAt().isAfter(OffsetDateTime.now(clock)) || professional.id() == patientId ||
+            activeConsent(professional.id(), patientId)) throw invalid();
+        var name = identities.professionalNames(List.of(professional.id())).get(professional.id());
+        if (name == null || !name.identityVerified()) throw invalid();
+        return new InvitationPreview(displayName(name), name.email(), CONSENT_VERSION, invitation.expiresAt(),
+            LocalDate.now(clock).plusDays(1));
+    }
+
+    @Transactional
+    MyProfessionalPage myProfessionalLinks(String email, long after, int limit) {
+        if (after < 0 || limit < 1 || limit > 50) throw invalid();
+        long actor = actorId(email);
+        // Permite revocar incluso si el profesional fue suspendido; la identidad
+        // efectiva activa se señala por separado. No lockear otros usuarios acá.
+        requirePatient(identity(identities.lockPair(actor, actor), actor, email));
+        List<Consent> rows = jdbc.query("""
+            select id, invitation_id, professional_id, patient_id, consent_version,
+                   can_propose_plan, can_share_summary, can_view_plan, can_view_meal_records, summary_from, revoked_at
+            from professional_consents where patient_id = ? and revoked_at is null and id > ?
+            order by id limit ?
+            """, (rs, n) -> new Consent(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getString(5),
+                new Choices(rs.getBoolean(6), rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9)),
+                rs.getObject(10, LocalDate.class), rs.getObject(11, OffsetDateTime.class)), actor, after, limit + 1);
+        boolean more = rows.size() > limit;
+        List<Consent> page = rows.subList(0, Math.min(limit, rows.size()));
+        var ids = page.stream().map(Consent::professionalId).distinct().toList();
+        var names = identities.professionalNames(ids);
+        java.util.Set<Long> verifiedProfiles = new java.util.HashSet<>();
+        if (!ids.isEmpty()) {
+            String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+            verifiedProfiles.addAll(jdbc.query("select user_id from professional_profiles where status = 'VERIFIED' " +
+                "and verified_at is not null and user_id in (" + placeholders + ")",
+                (rs, n) -> rs.getLong(1), ids.toArray()));
+        }
+        var links = page.stream().map(c -> {
+            var name = names.get(c.professionalId());
+            return new MyProfessionalLink(c.id(), name == null ? "Profesional" : displayName(name),
+                name != null && name.identityVerified() && verifiedProfiles.contains(c.professionalId()),
+                c.choices(), c.summaryFrom());
+        }).toList();
+        return new MyProfessionalPage(links, more ? page.getLast().id() : null);
+    }
+
+    private static String displayName(ProfessionalIdentityService.ProfessionalName name) {
+        String fullName = ((name.firstName() == null ? "" : name.firstName()) + " " +
+            (name.lastName() == null ? "" : name.lastName())).strip();
+        return fullName.isBlank() ? name.email() : fullName;
     }
 
     @Transactional
@@ -106,6 +177,7 @@ class ProfessionalAccessService {
         // Nunca aceptar cuenta ajena ni confiar en ids de la petición.
         if (invitation.professionalId() != professional.id() || professional.id() == patient.id() ||
             !patientTarget(invitation, patient)) throw invalid();
+        if (!invitation.expiresAt().isAfter(OffsetDateTime.now(clock))) throw invalid();
         if ("ACCEPTED".equals(invitation.status())) {
             Consent prior = findByInvitation(invitation.id());
             // Repetición idéntica devuelve el mismo id, jamás crea/reactiva otro vínculo.
@@ -123,7 +195,8 @@ class ProfessionalAccessService {
             values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id
             """, Long.class, invitation.id(), professional.id(), patientId, version, choices.proposePlan(),
             choices.weekSummary(), choices.currentPlan(), choices.mealRecords(), acceptedAt, summaryFrom);
-        jdbc.update("update professional_invitations set status = 'ACCEPTED' where id = ?", invitation.id());
+        jdbc.update("update professional_invitations set status = 'ACCEPTED', recipient_user_id = ? where id = ?", patientId, invitation.id());
+        outbox.cancel(invitation.id());
         return id;
     }
 
@@ -137,7 +210,8 @@ class ProfessionalAccessService {
         Invitation invite = lookupInvitation(token, true);
         if (!patientTarget(invite, patient) || !"PENDING".equals(invite.status()) ||
             !invite.expiresAt().isAfter(OffsetDateTime.now(clock))) throw invalid();
-        jdbc.update("update professional_invitations set status = 'DECLINED' where id = ?", invite.id());
+        jdbc.update("update professional_invitations set status = 'DECLINED', recipient_user_id = ? where id = ?", patientId, invite.id());
+        outbox.cancel(invite.id());
     }
 
     @Transactional
@@ -149,6 +223,7 @@ class ProfessionalAccessService {
             update professional_invitations set status = 'CANCELLED'
             where id = ? and professional_id = ? and status = 'PENDING'
             """, invitationId, actor) != 1) throw invalid();
+        outbox.cancel(invitationId);
     }
 
     @Transactional
@@ -269,8 +344,7 @@ class ProfessionalAccessService {
         if (identity.role() != Role.PATIENT) throw invalid();
     }
     private boolean patientTarget(Invitation invite, Identity patient) {
-        return MessageDigest.isEqual(invite.recipientDigest().getBytes(StandardCharsets.US_ASCII),
-            recipientDigest(patient.email()).getBytes(StandardCharsets.US_ASCII));
+        return codec.matches(invite.recipientDigest(), codec.recipient(patient.email()));
     }
     private boolean activeConsent(long professionalId, long patientId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
@@ -284,7 +358,7 @@ class ProfessionalAccessService {
             where token_hash = ?
             """ + (lock ? " for update" : ""),
             (rs, n) -> new Invitation(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4),
-                rs.getObject(5, OffsetDateTime.class)), hash(token)).stream().findFirst()
+                rs.getObject(5, OffsetDateTime.class)), codec.hash(token)).stream().findFirst()
             .orElseThrow(ProfessionalAccessService::invalid);
     }
     private Consent findConsent(long id, boolean lock) {
@@ -304,19 +378,6 @@ class ProfessionalAccessService {
                 new Choices(rs.getBoolean(6), rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9)), rs.getObject(10, LocalDate.class),
                 rs.getObject(11, OffsetDateTime.class)), id).stream().findFirst()
             .orElseThrow(ProfessionalAccessService::invalid);
-    }
-    private String recipientDigest(String email) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(key, "HmacSHA256"));
-            return HexFormat.of().formatHex(mac.doFinal(("miga/professional-invitation-recipient/v1:" + email)
-                .getBytes(StandardCharsets.UTF_8)));
-        } catch (GeneralSecurityException e) { throw new IllegalStateException("No se pudo proteger el destinatario", e); }
-    }
-    private static String hash(String token) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII)));
-        } catch (GeneralSecurityException e) { throw new IllegalStateException("No se pudo proteger el token", e); }
     }
     private static ResponseStatusException invalid() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró el vínculo o la invitación.");

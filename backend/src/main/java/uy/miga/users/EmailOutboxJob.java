@@ -63,6 +63,7 @@ class EmailOutboxJob {
     OffsetDateTime getNextAttemptAt() { return nextAttemptAt; }
     OffsetDateTime getLockedUntil() { return lockedUntil; }
     Long getTokenId() { return tokenId; }
+    OffsetDateTime getCreatedAt() { return createdAt; }
     OffsetDateTime getProcessedAt() { return processedAt; }
 
     void setStatus(String status) { this.status = status; }

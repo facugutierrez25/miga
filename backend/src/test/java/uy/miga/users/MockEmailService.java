@@ -18,6 +18,21 @@ public class MockEmailService implements EmailService {
     private final Map<String, String> resetTokensByRecipient = new ConcurrentHashMap<>();
     String getResetToken(String recipient) { return resetTokensByRecipient.get(recipient); }
     @Override public void sendPasswordResetEmail(String to, String token) { resetTokensByRecipient.put(to, token); }
+    private final Map<String, String> invitationTokens = new ConcurrentHashMap<>();
+    private final Map<String, String> invitationKeys = new ConcurrentHashMap<>();
+    private final java.util.Set<String> failNextInvites = ConcurrentHashMap.newKeySet();
+    private final Map<String, List<String>> invitationAttempts = new ConcurrentHashMap<>();
+    public void failNextInvitation(String email) { failNextInvites.add(email); }
+    public List<String> invitationAttempts(String email) { return List.copyOf(invitationAttempts.getOrDefault(email, List.of())); }
+    public String invitationToken(String email) { return invitationTokens.get(email); }
+    public String invitationKey(String email) { return invitationKeys.get(email); }
+    @Override public void sendProfessionalInvitationEmail(String to, String token, String idempotencyKey) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Mail inside transaction");
+        invitationAttempts.computeIfAbsent(to, ignored -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(idempotencyKey);
+        if (failNextInvites.remove(to)) throw new IllegalStateException("Synthetic transient failure");
+        invitationTokens.put(to, token);
+        invitationKeys.put(to, idempotencyKey);
+    }
     private final Map<String, String> tokensByRecipient = new ConcurrentHashMap<>();
     private final List<Boolean> transactionStates = new ArrayList<>();
     private final List<String> recipients = new ArrayList<>();
@@ -52,6 +67,10 @@ public class MockEmailService implements EmailService {
     public void reset() {
         this.lastToken = null;
         resetTokensByRecipient.clear();
+        invitationTokens.clear();
+        invitationKeys.clear();
+        failNextInvites.clear();
+        invitationAttempts.clear();
         tokensByRecipient.clear();
         transactionStates.clear();
         recipients.clear();

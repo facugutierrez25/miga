@@ -171,7 +171,7 @@ class ProfessionalReadIntegrationTest {
         var token = access.issue(professional.email(), patient.email()).token();
         var choice = new ProfessionalAccessService.Choices(true, false, false, false);
         long id = access.accept(patient.email(), token, ProfessionalAccessService.CONSENT_VERSION, choice);
-        clock.now.set(BASE.plus(2, ChronoUnit.DAYS));
+        clock.now.set(BASE.plus(1, ChronoUnit.DAYS));
         absent(professionalJwt, link(patient, id) + "/plan");
         absent(professionalJwt, link(patient, id) + "/summary" + range(FIRST, FIRST));
         absent(professionalJwt, link(patient, id) + "/meal-records" + range(FIRST, FIRST));

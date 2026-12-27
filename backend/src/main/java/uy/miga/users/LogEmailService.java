@@ -30,6 +30,11 @@ class LogEmailService implements EmailService {
     public void sendPasswordResetEmail(String to, String token) { log.info("Email de recuperación preparado (solo desarrollo)."); }
 
     @Override
+    public void sendProfessionalInvitationEmail(String to, String token, String idempotencyKey) {
+        log.info("Email de invitación profesional preparado (solo desarrollo).");
+    }
+
+    @Override
     public void sendVerificationEmail(String to, String token) {
         if (logLinks) {
             log.info("Enlace de verificación (solo desarrollo): {}/verificar-email?token={}", baseUrl, token);

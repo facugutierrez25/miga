@@ -52,6 +52,24 @@ public class ProfessionalIdentityService {
 
     public record PatientName(long id, String firstName) {}
 
+    // Identidad del profesional solo después de comprobar invitación/vínculo del destinatario.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<Long, ProfessionalName> professionalNames(List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        if (ids.size() > 50) throw new IllegalArgumentException("Demasiados profesionales");
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        var rows = jdbc.query("select id, first_name, last_name, email, role, email_verified from users where id in (" +
+            placeholders + ")", (rs, n) -> new ProfessionalName(rs.getLong(1), rs.getString(2), rs.getString(3),
+            rs.getString(4), "NUTRITIONIST".equals(rs.getString(5)) && rs.getBoolean(6)), ids.toArray());
+        Map<Long, ProfessionalName> names = new HashMap<>();
+        rows.forEach(row -> names.put(row.id(), row));
+        return Map.copyOf(names);
+    }
+
+    public record ProfessionalName(long id, String firstName, String lastName, String email, boolean identityVerified) {
+        @Override public String toString() { return "ProfessionalName[redacted]"; }
+    }
+
     public record Identity(long id, String email, Role role, boolean verified) {
         @Override public String toString() { return "Identity[redacted]"; }
     }
