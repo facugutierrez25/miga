@@ -262,8 +262,8 @@ test('las metas incluyen semanales sin meta y flexibles con migas amarillas y co
   })) } })
   render(<WeekPage />)
   const region = screen.getByRole('region', { name: 'Metas de la semana' })
-  expect(within(region).getByRole('listitem', { name: 'Agua: 500 ml esta semana, completado' })).toBeInTheDocument()
-  const flexible = within(region).getByRole('listitem', { name: 'Flexibles: 2 de 3 esta semana, pendiente' })
+  expect(within(region).getByRole('listitem', { name: 'Agua: 500 ml, Sin meta' })).toBeInTheDocument()
+  const flexible = within(region).getByRole('listitem', { name: 'Flexibles: 2 de 3, Pendiente' })
   expect(flexible.querySelectorAll('.meal-crumb--flexible')).toHaveLength(2)
   expect(flexible.querySelectorAll('.meal-crumb--empty')).toHaveLength(1)
 })
@@ -285,14 +285,14 @@ test('lunes con tres comidas a medias y Cena sin anotar resume 0 de 4 sin Extra'
 
 test.each([[1, 2, false], [2, 3, true]])('meta semanal suma %s y %s', (first, second, done) => {
   renderProgress({ period: 'SEMANA', dailyGoal: 5, unit: null }, [first, second])
-  const summary = screen.getByRole('listitem', { name: `Agua: ${first + second} de 5 esta semana, ${done ? 'completado' : 'pendiente'}` })
-  expect(summary.querySelectorAll('svg')).toHaveLength(done ? 1 : 0)
+  const summary = screen.getByRole('listitem', { name: `Agua: ${first + second} de 5, ${done ? 'Meta cumplida' : 'Pendiente'}` })
+  expect(summary).toHaveTextContent(done ? 'Meta cumplida' : 'Pendiente')
 
 })
 
 test('meta semanal con decimales se cumple al llegar justo a la meta', () => {
   renderProgress({ period: 'SEMANA', dailyGoal: 0.8, unit: null }, [0.1, 0.7])
-  expect(screen.getByRole('listitem', { name: 'Agua: 0,8 de 0,8 esta semana, completado' })).toBeInTheDocument()
+  expect(screen.getByRole('listitem', { name: 'Agua: 0,8 de 0,8, Meta cumplida' })).toBeInTheDocument()
 })
 
 test('meta semanal suma las versiones del mismo hábito y usa la meta más reciente', () => {
@@ -312,8 +312,8 @@ test('meta semanal suma las versiones del mismo hábito y usa la meta más recie
   vi.mocked(useWeek).mockReturnValue({ data, status: 'success', error: null,
     setData: vi.fn(), retry: vi.fn(), reload: vi.fn().mockResolvedValue(data) })
   render(<WeekPage />)
-  expect(screen.getAllByRole('listitem', { name: /esta semana/ })).toHaveLength(1)
-  expect(screen.getByRole('listitem', { name: 'Agua: 5 de 5 esta semana, completado' })).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Metas de la semana' })).getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.getByRole('listitem', { name: 'Agua: 5 de 5, Meta cumplida' })).toBeInTheDocument()
 })
 
 
@@ -368,4 +368,23 @@ test.each(['1', '0'])('el parámetro exportar=%s controla la apertura inicial de
   } finally {
     window.history.replaceState({}, '', '/')
   }
+})
+
+test('meta semanal sin registros usa texto claro, no parece una casilla editable', () => {
+  renderProgress({ period: 'SEMANA', dailyGoal: 3, unit: 'veces' }, [0, 0])
+  const region = screen.getByRole('region', { name: 'Metas de la semana' })
+  expect(within(region).getByRole('listitem', { name: 'Agua: Sin registros · Meta: 3 veces, Pendiente' })).toBeInTheDocument()
+  expect(within(region).getByText('Anotá los hábitos en Hoy.')).toBeInTheDocument()
+  expect(within(region).queryByRole('checkbox')).not.toBeInTheDocument()
+  expect(within(region).queryByRole('button')).not.toBeInTheDocument()
+})
+
+test('meta semanal cero distingue falta de registros de la meta configurada', () => {
+  renderProgress({ period: 'SEMANA', dailyGoal: 0, unit: null }, [0, 0])
+  expect(screen.getByRole('listitem', { name: 'Agua: Sin registros · Meta: 0, Meta cumplida' })).toBeInTheDocument()
+})
+
+test('hábito semanal sí/no informa días registrados, no un contador sin contexto', () => {
+  renderProgress({ period: 'SEMANA', habitType: 'SI_NO', dailyGoal: null, unit: null }, [1, 0])
+  expect(screen.getByRole('listitem', { name: 'Agua: 1 día registrado, Sin meta' })).toBeInTheDocument()
 })
