@@ -27,6 +27,7 @@ export default function DictationButton({ disabled, onTranscript, iconOnly = fal
   useEffect(() => () => {
     const current = recognition.current
     if (current) {
+      recognition.current = null
       current.onresult = current.onend = current.onerror = null
       current.abort()
     }
@@ -41,12 +42,23 @@ export default function DictationButton({ disabled, onTranscript, iconOnly = fal
     recognition.current = current
     current.lang = 'es-UY'
     current.interimResults = false
+    // Un dictado anterior puede emitir eventos aun después de fallar.
     current.onresult = event => {
+      if (recognition.current !== current) return
       const text = event.results[0]?.[0]?.transcript.trim()
       if (text) onTranscript(text)
     }
-    current.onend = () => { recognition.current = null; setListening(false) }
-    current.onerror = () => { recognition.current = null; setListening(false); setError(true) }
+    current.onend = () => {
+      if (recognition.current !== current) return
+      recognition.current = null
+      setListening(false)
+    }
+    current.onerror = () => {
+      if (recognition.current !== current) return
+      recognition.current = null
+      setListening(false)
+      setError(true)
+    }
     setError(false)
     setListening(true)
     try {
