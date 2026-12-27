@@ -1,10 +1,10 @@
 # Miga
 
-App web para **cumplir el plan de tu nutricionista en el día a día**. Cargás el plan que te dieron
-(por porciones), y Miga te ayuda a saber qué comer hoy, armar la semana, adaptar las comidas a lo
-que tenés en casa y saber qué y cuánto comprar, con precios de supermercados de Uruguay.
+App web para **cumplir el plan de tu nutricionista en el día a día**. Cargás tu plan por porciones,
+registrás tus comidas y hábitos y revisás la semana. Miga te ayuda a entender cómo lo que anotaste
+se compara con tu plan y a corregir la interpretación cuando hace falta.
 
-Funciona aunque tu nutricionista no use la app. Las herramientas para nutricionistas quedan para más adelante.
+Funciona aunque tu nutricionista no use la app.
 
 Sitio: [miga.uy](https://miga.uy)
 
@@ -46,11 +46,11 @@ Requisitos: **Java 21**, **Maven 3.9+**, **Node 22** y **Docker Desktop** (Windo
 # 1. Base de datos
 docker compose up -d db
 
-# 2. Backend  →  http://localhost:8080/api/v1/status
+# 2. Backend (en una terminal desde la raíz)  →  http://localhost:8080/api/v1/status
 cd backend
 mvn spring-boot:run
 
-# 3. Frontend  →  http://localhost:5173
+# 3. Frontend (en otra terminal desde la raíz)  →  http://localhost:5173
 cd frontend
 npm install
 npm run dev
@@ -62,7 +62,7 @@ Alternativa: `docker compose up -d --build` levanta base + backend juntos.
 
 ```bash
 cd backend && mvn verify        # necesita Docker corriendo (Testcontainers)
-cd frontend && npm test
+cd ../frontend && npm run lint && npm test && npm run build
 ```
 
 ## Variables de entorno (backend)
@@ -80,12 +80,9 @@ cd frontend && npm test
 
 En el frontend, `VITE_API_URL` apunta al backend desplegado (en local queda vacío y Vite usa su proxy).
 
-## Roadmap
+## Estado del producto y próximos pasos
 
-- [x] **v0 — Fundaciones:** esqueleto, Docker Compose, CI, endpoint de estado de punta a punta
-- [ ] v0 — Registro y login, base visual (claro/oscuro), primer deploy
-- [ ] v1 — Mi plan: carga guiada del plan por porciones, alimentos uruguayos y equivalencias, vista del día
-- [ ] v2 — Mi semana y compras: menú semanal, adaptar con lo que tengo, recetas, lista de compras con cantidades
-- [ ] v3 — Precios de supermercados de Uruguay (datos abiertos SIPC)
-- [ ] v4 — Constancia y progreso: recordatorios, resumen semanal, evolución
-- [ ] Más adelante — Herramientas para nutricionistas y directorio
+La versión [3.2.0](https://github.com/facugutierrez25/miga/pull/396) incluye registro e inicio de sesión, edición del plan, seguimiento de comidas y hábitos, resumen semanal, exportación y correcciones de la interpretación, incluida la configuración de alimentos flexibles según el plan.
+
+Los próximos cambios se priorizan en el [issues del repositorio](https://github.com/facugutierrez25/miga/issues).
+Precios de supermercados e inventario quedan fuera del alcance ([#189](https://github.com/facugutierrez25/miga/issues/189)) y la sección Compras se retiró de la navegación ([#280](https://github.com/facugutierrez25/miga/issues/280)). Las herramientas para nutricionistas quedan para más adelante.
