@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         <div className="priv-inner">
 
           <div className="priv-hero">
-            <p className="priv-hero__updated">Actualizado: octubre 2026</p>
+            <p className="priv-hero__updated">Actualizado: diciembre 2026</p>
             <h1 className="priv-hero__title">Privacidad y términos</h1>
             <p className="priv-hero__sub">
               Miga es un proyecto personal. Tratamos tus datos con el mínimo necesario,
@@ -35,6 +35,7 @@ export default function PrivacyPage() {
               <ul className="priv-list">
                 <li><strong>Email</strong>: para identificarte y que puedas iniciar sesión.</li>
                 <li><strong>Contraseña</strong>: almacenada con hash bcrypt. Nunca se guarda ni se transmite en texto plano.</li>
+                <li><strong>Comentarios sobre Miga</strong>: los problemas y sugerencias que elegís enviar para mejorar la app. No incluyas datos personales ni información de salud.</li>
                 <li><strong>Tu plan nutricional</strong>: las comidas, porciones e intercambios que vos cargás voluntariamente.</li>
               </ul>
               <p>No recopilamos datos biométricos, historial médico, información de pago ni datos de geolocalización.</p>
@@ -95,7 +96,7 @@ export default function PrivacyPage() {
                 Podés eliminar tu cuenta desde <Link to="/perfil" className="priv-link">Perfil</Link>,
                 en la sección «Eliminar mi cuenta», confirmando con tu contraseña.
                 Se eliminan tu cuenta, planes y versiones, reglas propias, notas, comidas,
-                hábitos y registros. La eliminación es inmediata y no se puede deshacer.
+                hábitos, registros y comentarios enviados. La eliminación es inmediata y no se puede deshacer.
               </p>
             </div>
           </section>

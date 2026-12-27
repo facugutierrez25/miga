@@ -188,3 +188,13 @@ test('ofrece actualizar solo cuando hay una versión nueva y no durante la elimi
     vi.unstubAllGlobals()
   }
 })
+
+test('abre el formulario de comentarios y vuelve al perfil', () => {
+  renderProfile()
+  fireEvent.click(screen.getByRole('button', { name: /Ayudanos a mejorar Miga/ }))
+  expect(screen.getByLabelText('Contanos un poco más')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(screen.queryByLabelText('Contanos un poco más')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Cerrar sesión' })).not.toBeDisabled()
+})

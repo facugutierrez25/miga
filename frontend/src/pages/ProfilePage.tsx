@@ -7,6 +7,7 @@ import { useTheme, type Theme } from '../hooks/useTheme'
 import Brand from '../components/Brand'
 import { useTitle } from '../hooks/useTitle'
 import { useAppUpdate } from '../hooks/useAppUpdate'
+import FeedbackPanel from './FeedbackPanel'
 import './ProfilePage.css'
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -22,6 +23,7 @@ export default function ProfilePage() {
   const navigate = useNavigate()
   const updateAvailable = useAppUpdate()
 
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [deletionOpen, setDeletionOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [deleting, setDeleting] = useState(false)
@@ -65,7 +67,7 @@ export default function ProfilePage() {
         <h2>Tema</h2>
         <Segmented label="Tema de la aplicación" options={THEMES} value={theme} onChange={setTheme} />
 
-        {updateAvailable && !deletionOpen && <section className="perfil-update perfil-card" aria-label="Actualización de Miga">
+        {updateAvailable && !deletionOpen && !feedbackOpen && <section className="perfil-update perfil-card" aria-label="Actualización de Miga">
           <p role="status">Hay una nueva versión de Miga.</p>
           <button type="button" className="btn-cerrar-sesion" onClick={() => window.location.reload()}>
             Actualizar Miga
@@ -84,13 +86,23 @@ export default function ProfilePage() {
           </Link></li>
         </ul>
 
-        <button disabled={deleting} className="btn-cerrar-sesion" onClick={logOut}>
+        {token && <section className="perfil-card" aria-label="Ayudanos a mejorar">
+          <button type="button" className="perfil-feedback-toggle" aria-expanded={feedbackOpen}
+            onClick={() => setFeedbackOpen(open => !open)} disabled={feedbackOpen || deletionOpen || deleting}>
+            <span><strong>Ayudanos a mejorar Miga</strong><br />
+              <span className="perfil-muted">Reportá un problema o sugerí una mejora</span></span>
+            <span className="perfil-arrow" aria-hidden="true">›</span>
+          </button>
+          {feedbackOpen && <FeedbackPanel token={token} onClose={() => setFeedbackOpen(false)} />}
+        </section>}
+
+        <button disabled={deleting || feedbackOpen} className="btn-cerrar-sesion" onClick={logOut}>
           Cerrar sesión
         </button>
 
         <section className="account-deletion" aria-labelledby="delete-account-title">
           <h2 id="delete-account-title"><button type="button" className="perfil-delete-link"
-            aria-expanded={deletionOpen} aria-controls="delete-account-panel" disabled={deleting}
+            aria-expanded={deletionOpen} aria-controls="delete-account-panel" disabled={deleting || feedbackOpen}
             onClick={() => { setDeletionOpen(!deletionOpen); setPassword(''); setDeletionError('') }}>
             Eliminar mi cuenta
           </button></h2>
@@ -98,7 +110,7 @@ export default function ProfilePage() {
 
           <p id="delete-account-description">
             Se borrarán tu cuenta, todos tus planes y versiones, reglas propias, notas,
-            registros de comidas, hábitos y sus registros. No se puede deshacer.
+            registros de comidas, hábitos y sus registros, y comentarios enviados. No se puede deshacer.
             Escribí tu contraseña para confirmar.
           </p>
           <form onSubmit={deleteAccount} aria-busy={deleting}>
