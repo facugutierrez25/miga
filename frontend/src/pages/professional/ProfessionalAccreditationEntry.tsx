@@ -10,6 +10,11 @@ export default function ProfessionalAccreditationEntry({ token }: { token: strin
     <li><span><strong>{label}</strong><br />
       <span className="perfil-muted">{status.membership === 'PRO_BETA' ? 'Beta gratuita sin vencimiento' :
         status.membership === 'PRO_TRIAL' ? 'Cuenta profesional' : 'Tu cuenta personal gratuita'}</span></span></li>
+    {status.internalPreview === true && <li><Link to="/profesional-prueba">
+      <span><strong>Miga Profesional Beta</strong><br />
+        <span className="perfil-muted">Acceso interno de prueba</span></span>
+      <span className="perfil-arrow" aria-hidden="true">›</span>
+    </Link></li>}
     {status.status !== 'NONE' && status.status !== 'CANCELLED' && <li><Link to={status.status === 'APPROVED' ? '/profesional' : '/acceso-profesional'}>
       <span><strong>{status.status === 'ADMIN' ? 'Administración de Miga' : status.status === 'APPROVED' ? 'Panel profesional' : 'Acceso profesional'}</strong><br />
         <span className="perfil-muted">{status.status === 'PENDING' ? 'Solicitud en revisión' :
