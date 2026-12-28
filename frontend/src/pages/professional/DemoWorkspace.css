@@ -1,0 +1,33 @@
+@import './ProfessionalAccreditationPage.css';
+
+.demo-workspace { min-width: 0; }
+.demo-controls, .demo-admin-view, .demo-editor {
+  width: min(100%, 60rem);
+  margin: 0 auto var(--s4);
+  padding: var(--s4);
+  min-width: 0;
+}
+.demo-controls .accreditation-muted { font-size: var(--fs-sm); color: var(--muted); margin-bottom: var(--s3); }
+.demo-controls p[role=status] { margin-top: var(--s2); }
+.demo-admin-view { overflow-wrap: anywhere; }
+.demo-admin-view h1 { margin-bottom: var(--s4); }
+.demo-editor { max-width: 42rem; }
+.demo-fields { min-width:0; border:0; display:grid; gap:var(--s3); }
+.demo-fields label, .demo-person-picker { display:grid; gap:var(--s1); font-weight:600; font-size:var(--fs-sm); min-width:0; }
+.demo-fields :is(input,select,textarea), .demo-person-picker select {
+  min-width:0; width:100%; min-height:44px; color:var(--ink); background:var(--surface);
+  border-radius:var(--radius-control); border:1px solid var(--control-border); padding:var(--s2); font:400 16px/24px var(--font-body);
+}
+.demo-fields details { min-width:0; border:1px solid var(--line); border-radius:var(--radius-control); padding:var(--s2); }
+.demo-fields details[open] > :not(summary) { margin-top:var(--s2); }
+.demo-fields summary { min-height:44px; padding:var(--s3) var(--s2); font-weight:600; cursor:pointer; overflow-wrap:anywhere; }
+.demo-nested { border:1px solid var(--line); padding:var(--s2); border-radius:var(--radius-sm); }
+.demo-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr)); gap:var(--s2); align-items:end; }
+.demo-editor button { margin:var(--s1) 0; }
+.demo-person-picker { margin-bottom:var(--s4); }
+.demo-person { min-width:0; max-width:480px; margin:auto; }
+.demo-patient-page { padding:0; }
+.demo-person .hoy-header, .demo-person .semana-header { display:block; position:static; padding:var(--s3) 0; }
+.demo-person .hoy-body,.demo-person .semana-body { padding:var(--s2) 0; max-width:none; }
+.demo-person .semana-dia__abrir { border:0; background:transparent; cursor:pointer; }
+.demo-person .nota-body .pro-section { padding:0; }

@@ -140,9 +140,10 @@ interface DayDetailProps {
   day: WeekDayDto
   week: WeekSummaryDto
   todayISO: string
+  openDay?: (date: string) => void
 }
 
-function DayDetail({ day, week, todayISO }: DayDetailProps) {
+export function DayDetail({ day, week, todayISO, openDay }: DayDetailProps) {
   const d = new Date(day.date + 'T12:00:00')
   const isToday = day.date === todayISO
   const recorded = Number(day.totalRecorded)
@@ -184,9 +185,11 @@ function DayDetail({ day, week, todayISO }: DayDetailProps) {
           <h3>Hábitos</h3>
           {dayHabits(week, day).map(habit => <HabitCrumbs key={habit.id} habit={habit} value={habitValue(day, habit)} date={day.date} />)}
         </section>}
-        <Link className="semana-dia__abrir" to={`/hoy?fecha=${day.date}`}>
+        {openDay ? <button type="button" className="semana-dia__abrir" onClick={() => openDay(day.date)}>
+          {isToday ? 'Ir a Hoy' : 'Abrir este día'}
+        </button> : <Link className="semana-dia__abrir" to={`/hoy?fecha=${day.date}`}>
           {isToday ? 'Ir a Hoy' : 'Abrir este día para anotar o corregir'}
-        </Link>
+        </Link>}
       </>}
     </article>
   )
@@ -196,7 +199,7 @@ const SHORT_WEEKDAYS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 
 // Tarjeta de sellos de la semana: una fila por comida del plan y una columna por día. Cada
 // comida es una miga; si el plan de ese día no tiene esa comida, la celda lleva un guion.
-function WeekCard({ week, todayISO, selected, onSelect }: {
+export function WeekCard({ week, todayISO, selected, onSelect }: {
   week: WeekSummaryDto
   todayISO: string
   selected: string
@@ -488,7 +491,7 @@ function shortDate(iso: string): string {
   return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${d.getDate()}`
 }
 
-function WeekSheet({ week, todayISO }: { week: WeekSummaryDto; todayISO: string }) {
+export function WeekSheet({ week, todayISO }: { week: WeekSummaryDto; todayISO: string }) {
   const meals = [...new Set(week.days.flatMap(day => (day.meals ?? []).map(meal => meal.name)))]
   return <div className="semana-sheet"><table>
     <caption>Comidas de la semana</caption>

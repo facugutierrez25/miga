@@ -7,11 +7,77 @@
   flex-direction: column;
 }
 
+/* Navegación propia: no depende de selectores privados del landing. */
+.priv-header,
+.priv-footer {
+  width: 100%;
+  max-width: 800px;
+  margin-inline: auto;
+  padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+.priv-header {
+  padding-top: max(var(--s4), env(safe-area-inset-top, 0px));
+  padding-bottom: var(--s2);
+}
+
+.priv-footer {
+  padding-top: var(--s4);
+  padding-bottom: max(var(--s5), env(safe-area-inset-bottom, 0px));
+}
+
+.priv-header__links,
+.priv-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.priv-footer__links p {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.priv-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  gap: var(--s2);
+}
+
+.priv-nav-link--primary {
+  min-height: 48px;
+  padding-inline: var(--s4);
+  border-radius: var(--radius-control);
+  background: var(--primary);
+  color: var(--on-primary);
+  text-decoration: none;
+}
+
+.priv-nav-link--primary:hover {
+  background: var(--primary-hover);
+}
+
+.priv-back {
+  margin-bottom: var(--s5);
+}
+
 /* ── Main ── */
 
 .priv-main {
   flex: 1;
-  padding: 48px 20px 64px;
+  padding: var(--s4) max(20px, env(safe-area-inset-right, 0px)) 64px max(20px, env(safe-area-inset-left, 0px));
 }
 
 .priv-inner {
@@ -142,7 +208,12 @@
 
 @media (min-width: 640px) {
   .priv-main {
-    padding: 64px 40px 80px;
+    padding: var(--s5) max(40px, env(safe-area-inset-right, 0px)) 80px max(40px, env(safe-area-inset-left, 0px));
+  }
+
+  .priv-header,
+  .priv-footer {
+    padding-inline: max(40px, env(safe-area-inset-left, 0px)) max(40px, env(safe-area-inset-right, 0px));
   }
 
   .priv-section {

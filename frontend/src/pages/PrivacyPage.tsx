@@ -1,24 +1,29 @@
 import { Link } from 'react-router-dom'
 import Brand from '../components/Brand'
+import { useAuth } from '../auth/authTypes'
 import { useTitle } from '../hooks/useTitle'
 import './PrivacyPage.css'
 
 export default function PrivacyPage() {
   useTitle('Privacidad | Miga')
+  const { token, restoring } = useAuth()
+  const returnTo = token ? '/perfil' : '/'
+  const returnLabel = token ? 'Volver a Perfil' : 'Volver al inicio'
   return (
     <div className="priv-page">
 
-      <header className="land-nav">
+      <header className="priv-header">
         <Brand size={22} />
-        <nav className="land-nav__links">
-          <Link to="/login" className="land-nav__login">Iniciar sesión</Link>
-          <Link to="/register" className="land-btn land-btn--primary land-btn--sm">Crear cuenta</Link>
-        </nav>
+        {!token && !restoring && <nav className="priv-header__links" aria-label="Acceso a Miga">
+          <Link to="/login" className="priv-nav-link">Iniciar sesión</Link>
+          <Link to="/register" className="priv-nav-link priv-nav-link--primary">Crear cuenta</Link>
+        </nav>}
       </header>
 
       <main className="priv-main">
         <div className="priv-inner">
 
+          <Link to={returnTo} className="priv-back priv-nav-link"><span aria-hidden="true">←</span> {returnLabel}</Link>
           <div className="priv-hero">
             <p className="priv-hero__updated">Actualizado: diciembre 2026</p>
             <h1 className="priv-hero__title">Privacidad y términos</h1>
@@ -125,11 +130,11 @@ export default function PrivacyPage() {
         </div>
       </main>
 
-      <footer className="land-footer">
+      <footer className="priv-footer">
         <Brand size={18} />
-        <div className="land-footer__right">
-          <Link to="/" className="land-footer__priv">Inicio</Link>
-          <p className="land-footer__copy">Hecho en Uruguay.</p>
+        <div className="priv-footer__links">
+          <Link to={returnTo} className="priv-nav-link">{returnLabel}</Link>
+          <p>Hecho en Uruguay.</p>
         </div>
       </footer>
 

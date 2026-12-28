@@ -17,7 +17,7 @@ function Rate({ value, label, denominatorLabel }: { value: Ratio; label: string;
     <small>{count(value.numerator)} de {count(value.denominator)} {denominatorLabel}{value.percent === null ? ' · porcentaje no disponible (menos de 5).' : ''}</small>
   </div>
 }
-function Overview({ data }: { data: AdminOverview }) {
+export function Overview({ data }: { data: AdminOverview }) {
   const a = data.accounts, m = data.memberships, i = data.invitations, c = data.conversion, u = data.usage
   const max = Math.max(1, ...data.registrations.map(w => w.registrations))
   return <div className="admin-overview">
