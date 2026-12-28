@@ -3,7 +3,7 @@ const BASE = import.meta.env.VITE_API_URL ?? ''
 const PATH = '/api/v1/professional/accreditation'
 export type AccreditationStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'DENIED' | 'SUSPENDED' | 'CANCELLED' | 'ADMIN'
 export type Membership = 'FREE' | 'PRO_BETA' | 'PRO_TRIAL' | 'PRO_PREMIUM'
-export type OwnAccreditation = { status: AccreditationStatus; legalName: string | null; registrationNumber: string | null; revision: number | null; membership?: Membership; admissionEnabled?: boolean }
+export type OwnAccreditation = { status: AccreditationStatus; legalName: string | null; registrationNumber: string | null; revision: number | null; membership?: Membership; admissionEnabled?: boolean; internalPreview?: boolean }
 export type AccreditationReview = {
   subjectId: number; legalName: string; registrationNumber: string; email: string
   status: Exclude<AccreditationStatus, 'NONE' | 'ADMIN'>; revision: number; submittedAt: string; reviewedAt: string | null

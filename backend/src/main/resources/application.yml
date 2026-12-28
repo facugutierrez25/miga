@@ -58,6 +58,7 @@ app:
     enabled: ${PROFESSIONALS_ENABLED:false}
     accreditation-enabled: ${PROFESSIONAL_ACCREDITATION_ENABLED:false}
     beta-admission-enabled: ${PROFESSIONAL_BETA_ADMISSION_ENABLED:false}
+    internal-preview-account: ${PROFESSIONAL_INTERNAL_PREVIEW_ACCOUNT:}
   email-outbox:
     lease-ms: ${EMAIL_OUTBOX_LEASE_MS:300000}
   rate-limit:

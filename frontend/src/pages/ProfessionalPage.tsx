@@ -52,7 +52,7 @@ function dayShort(day: string) {
   return `${weekday.replace('.', '').replace(/^./, c => c.toUpperCase())} ${number}`
 }
 
-function PatientAvatar({ link }: { link: PatientLink }) {
+export function PatientAvatar({ link }: { link: PatientLink }) {
   const initial = Array.from(linkName(link))[0]?.toLocaleUpperCase('es-UY') ?? 'P'
   return <span className="pro-avatar" aria-hidden="true">{initial}</span>
 }
@@ -80,7 +80,7 @@ function sharedLabel(link: PatientLink) {
   return `${tabs.length} secciones`
 }
 
-function PlanView({ data }: { data: CurrentPlan }) {
+export function PlanView({ data }: { data: CurrentPlan }) {
   const plan = data.plan
   if (!plan) return <p className="pro-muted">Todavía no hay un plan cargado.</p>
   const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
@@ -98,7 +98,7 @@ function PlanView({ data }: { data: CurrentPlan }) {
   </div>
 }
 
-function SummaryView({ data }: { data: SummaryDay[] }) {
+export function SummaryView({ data }: { data: SummaryDay[] }) {
   if (!data.length) return emptyState()
   // Escala común de porciones, no porcentaje de cumplimiento. No inferimos
   // consumo/cero para días sin registro ni metas para planes sin objetivo.
@@ -150,7 +150,7 @@ function SummaryView({ data }: { data: SummaryDay[] }) {
   </div>
 }
 
-function MealRecordsView({ data }: { data: MealRecord[] }) {
+export function MealRecordsView({ data }: { data: MealRecord[] }) {
   if (!data.length) return emptyState()
   return <div className="pro-section">
     <div className="pro-section-intro"><h3>Anotaciones de comidas</h3><p className="pro-muted">Texto original y alimentos confirmados en el registro.</p></div>
