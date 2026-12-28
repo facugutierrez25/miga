@@ -21,7 +21,8 @@
 }
 .pro-brand { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s2); font-size: var(--fs-sm); line-height: 20px; font-weight: 500; }
 .pro-brand > span:last-child { border-left: 1px solid var(--control-border); padding-left: var(--s2); }
-.pro-topbar button {
+.pro-topbar button, .pro-topbar a {
+  display: inline-flex; align-items: center; text-decoration: none;
   min-height: 44px;
   border: 1px solid var(--control-border);
   background: transparent;
@@ -32,7 +33,7 @@
   cursor: pointer;
   flex-shrink: 0;
 }
-.pro-topbar button:hover { background: var(--surface-2); }
+.pro-topbar button:hover, .pro-topbar a:hover { background: var(--surface-2); }
 .pro-page {
   max-width: 78rem;
   margin-inline: auto;

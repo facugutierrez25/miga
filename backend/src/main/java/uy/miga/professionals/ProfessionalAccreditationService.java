@@ -1,6 +1,7 @@
 package uy.miga.professionals;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,7 +25,7 @@ class ProfessionalAccreditationService {
     enum Status { NONE, PENDING, APPROVED, DENIED, SUSPENDED, CANCELLED, ADMIN }
     enum Action { APPROVE, DENY, SUSPEND }
     enum Reason { MSP_NOT_CONFIRMED, IDENTITY_NOT_CONFIRMED, ACCOUNT_CONFLICT, ACCESS_REVIEW }
-    record Own(Status status, String legalName, String registrationNumber, Long revision, ProfessionalTrialService.Membership membership, boolean admissionEnabled) {
+    record Own(Status status, String legalName, String registrationNumber, Long revision, ProfessionalTrialService.Membership membership, boolean admissionEnabled, boolean internalPreview) {
         @Override public String toString() { return "OwnAccreditation[redacted]"; }
     }
     record Review(long subjectId, String legalName, String registrationNumber, String email,
@@ -42,19 +43,22 @@ class ProfessionalAccreditationService {
     private final Clock clock;
     private final ProfessionalAdminAccess admins;
     private final ProfessionalBetaAdmissionService beta;
+    private final String internalPreviewAccount;
     ProfessionalAccreditationService(JdbcTemplate jdbc, ProfessionalIdentityService identities,
-            ProfessionalInvitationOutbox outbox, Clock clock, ProfessionalAdminAccess admins, ProfessionalBetaAdmissionService beta) {
-        this.jdbc = jdbc; this.identities = identities; this.outbox = outbox; this.clock = clock; this.admins=admins; this.beta=beta;
+            ProfessionalInvitationOutbox outbox, Clock clock, ProfessionalAdminAccess admins, ProfessionalBetaAdmissionService beta,
+            @Value("${app.professionals.internal-preview-account:}") String internalPreviewAccount) {
+        this.jdbc = jdbc; this.identities = identities; this.outbox = outbox; this.clock = clock; this.admins=admins; this.beta=beta; this.internalPreviewAccount=internalPreviewAccount;
     }
 
     @Transactional
     Own own(String email) {
         Identity actor = actor(email);
-        if (admins.allowed(actor)) return new Own(Status.ADMIN, null, null, null, ProfessionalTrialService.Membership.FREE, beta.admissionEnabled());
+        if (admins.allowed(actor)) return new Own(Status.ADMIN, null, null, null, ProfessionalTrialService.Membership.FREE, beta.admissionEnabled(), false);
         Request req = find(actor.id());
         if (req == null) {
             if (actor.role() != Role.PATIENT) throw unavailable();
-            return new Own(Status.NONE, null, null, null, ProfessionalTrialService.Membership.FREE, beta.admissionEnabled());
+            return new Own(Status.NONE, null, null, null, ProfessionalTrialService.Membership.FREE, beta.admissionEnabled(),
+                internalPreviewAllowed(actor, internalPreviewAccount) && !profileExists(actor.id()));
         }
         if (req.status() == Status.APPROVED && (actor.role() != Role.NUTRITIONIST ||
                 !profileVerified(actor.id()))) throw unavailable();
@@ -64,7 +68,14 @@ class ProfessionalAccreditationService {
                     ProfessionalTrialService.Membership.PRO_TRIAL, actor.id()).stream().findFirst()
                     .orElseThrow(ProfessionalAccreditationService::unavailable)
             : ProfessionalTrialService.Membership.FREE;
-        return new Own(req.status(), req.status()==Status.CANCELLED ? null : req.legalName(), req.status()==Status.CANCELLED ? null : req.registration(), req.revision(), membership, beta.admissionEnabled());
+        return new Own(req.status(), req.status()==Status.CANCELLED ? null : req.legalName(), req.status()==Status.CANCELLED ? null : req.registration(), req.revision(), membership, beta.admissionEnabled(), false);
+    }
+
+    /** Permiso exclusivamente visual; no se utiliza en ninguna operación clínica ni administrativa. */
+    static boolean internalPreviewAllowed(Identity actor, String configuredAccount) {
+        return actor.verified() && actor.role() == Role.PATIENT && actor.id() > 0
+            && actor.email() != null && !actor.email().isBlank()
+            && (actor.id() + ":" + actor.email()).equals(configuredAccount);
     }
 
     @Transactional
@@ -87,7 +98,7 @@ class ProfessionalAccreditationService {
                 """, actor.id(), name, number, revision, now);
         } else if (existing.status() == Status.PENDING && existing.legalName().equals(name) && existing.registration().equals(number)) {
             if (!beta.claimed(actor)) throw unavailable();
-            return new Own(Status.PENDING, name, number, existing.revision(), ProfessionalTrialService.Membership.FREE, beta.admissionEnabled());
+            return new Own(Status.PENDING, name, number, existing.revision(), ProfessionalTrialService.Membership.FREE, beta.admissionEnabled(), false);
         } else if ((existing.status() == Status.DENIED && !existing.reviewedAt().plusHours(24).isAfter(now)) || existing.status() == Status.CANCELLED) {
             beta.claim(actor, invitationToken);
             revision = existing.revision() + 1;
@@ -97,7 +108,7 @@ class ProfessionalAccreditationService {
                 """, name, number, revision, now, actor.id());
         } else throw unavailable();
         event(actor.id(), actor.id(), revision, "REQUEST", null, false, false, now);
-        return new Own(Status.PENDING, name, number, revision, ProfessionalTrialService.Membership.FREE, beta.admissionEnabled());
+        return new Own(Status.PENDING, name, number, revision, ProfessionalTrialService.Membership.FREE, beta.admissionEnabled(), false);
     }
 
     @Transactional
@@ -113,7 +124,7 @@ class ProfessionalAccreditationService {
         changeRequest(req,Status.CANCELLED,now);
         jdbc.update("update professional_accreditations set legal_name='Retirada',registration_number='WITHDRAWN' where user_id=?",actor.id());
         event(actor.id(),actor.id(),req.revision()+1,"CANCEL",null,false,false,now);
-        return new Own(Status.CANCELLED,null,null,req.revision()+1,ProfessionalTrialService.Membership.FREE,beta.admissionEnabled());
+        return new Own(Status.CANCELLED,null,null,req.revision()+1,ProfessionalTrialService.Membership.FREE,beta.admissionEnabled(), false);
     }
 
     @Transactional

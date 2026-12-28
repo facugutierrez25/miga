@@ -27,7 +27,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"app.professionals.enabled=true","app.professionals.accreditation-enabled=true","app.professionals.beta-admission-enabled=true"})
+@SpringBootTest(properties = {"app.professionals.enabled=true","app.professionals.accreditation-enabled=true","app.professionals.beta-admission-enabled=true","app.professionals.internal-preview-account=999999999:internal-preview@example.test"})
 @ActiveProfiles("test")
 class ProfessionalAccreditationIntegrationTest {
     private static final String PATH = "/api/v1/professional/accreditation";
@@ -92,6 +92,32 @@ class ProfessionalAccreditationIntegrationTest {
         response.andExpect(status().isNotFound()).andExpect(header().string(HttpHeaders.CACHE_CONTROL,containsString("no-store")))
             .andExpect(jsonPath("$.error").value("Solicitud profesional no disponible."));
     }
+    @Test void internalPreviewDoesNotGrantAnyProfessionalOrAdministrativePermission() throws Exception {
+        long id=999999999L;
+        String email="internal-preview@example.test";
+        jdbc.update("""
+            insert into users(id,email,password_hash,role,email_verified,first_name,last_name)
+            overriding system value values (?,?,?,'PATIENT',true,'Ejemplo','Interno')
+            """,id,email,encoder.encode(PASSWORD));
+        try {
+            String response=mvc.perform(post("/api/v1/users/login").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email",email,"password",PASSWORD))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            Account internal=new Account(id,email,json.readTree(response).path("token").asText());
+            getAs(internal,PATH).andExpect(status().isOk()).andExpect(jsonPath("$.internalPreview").value(true))
+                .andExpect(jsonPath("$.status").value("NONE")).andExpect(jsonPath("$.membership").value("FREE"));
+            getAs(account("PATIENT"),PATH).andExpect(jsonPath("$.internalPreview").value(false));
+            getAs(internal,"/api/v1/professional/patients").andExpect(status().isNotFound());
+            getAs(internal,"/api/v1/professional/trial").andExpect(status().isNotFound());
+            absent(postAs(internal,PATH+"/admin/beta/list",Map.of("after",0)));
+            absent(postAs(internal,PATH,Map.of("legalName","Nombre Interno","registrationNumber","TEST123")));
+            assertThat(role(internal)).isEqualTo("PATIENT");
+            assertThat(jdbc.queryForObject("select count(*) from professional_profiles where user_id=?",Long.class,id)).isZero();
+        } finally {
+            jdbc.update("delete from users where id=?",id);
+        }
+    }
+
     @Test void closedAdmissionRequiresValidEmailBoundLinkAndDelegatedAdminRemainsFree() throws Exception {
         Account applicant=account("PATIENT"), wrong=account("PATIENT"), operator=account("PATIENT");
         Map<String,Object> data=Map.of("legalName","Nombre Acreditado","registrationNumber","TEST"+applicant.id());

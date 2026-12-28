@@ -44,6 +44,9 @@ const ResetPasswordPage = lazyPage(() => import('./pages/PasswordResetPage').the
 const VerifyEmailPage = lazyPage(() => import('./pages/VerifyEmailPage'))
 const ProfessionalPage = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
   ? lazyPage(() => import('./pages/ProfessionalPage')) : null
+const ProfessionalPreviewPage = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true' &&
+  import.meta.env.VITE_PROFESSIONAL_ACCREDITATION_ENABLED === 'true'
+  ? lazyPage(() => import('./pages/professional/ProfessionalPreviewPage')) : null
 const ProfessionalInvitationPage = import.meta.env.VITE_PROFESSIONALS_ENABLED === 'true'
   ? lazyPage(() => import('./pages/ProfessionalInvitationPage')) : null
 
@@ -70,6 +73,7 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route path="/recuperar-contrasena" element={<RequestPasswordResetPage />} />
     <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
     <Route path="/verificar-email" element={<VerifyEmailPage />} />
+    {ProfessionalPreviewPage && <Route path="/profesional-prueba" element={<ProfessionalPreviewPage />} />}
     {ProfessionalPage && <Route path="/profesional" element={<ProfessionalPage />} />}
     {ProfessionalAccreditationPage && <Route path="/acceso-profesional" element={<ProfessionalAccreditationPage />} />}
     {ProfessionalInvitationPage && <Route path="/invitacion-profesional" element={<ProfessionalInvitationPage />} />}
