@@ -163,6 +163,7 @@ export default function RegisterPage() {
 
           {error && <p role="alert" className="register-error">{error}</p>}
 
+          <p className="register-footer register-footer--privacy">Antes de registrarte, leé nuestra <Link to="/privacidad" target="_blank" rel="noopener noreferrer">política de privacidad y términos</Link> (se abre en otra pestaña).</p>
           <button type="submit" disabled={loading} className="register-submit">
             {loading ? 'Registrando…' : 'Crear cuenta'}
           </button>

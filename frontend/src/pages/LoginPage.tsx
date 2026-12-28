@@ -161,7 +161,8 @@ export default function LoginPage() {
         )}
 
         <p className="register-footer">
-          <Link to="/recuperar-contrasena" className="register-footer__forgot">¿Olvidaste tu contraseña?</Link>
+          ¿Olvidaste tu contraseña? La recuperación automática todavía no está disponible.
+          Consultá las <Link to="/privacidad">vías de contacto</Link>.
         </p>
         <p className="register-footer">¿No tenés cuenta? <Link to="/register">Registrate</Link></p>
       </div>

@@ -21,3 +21,9 @@ test('anuncia el fallo de reenvío y el éxito al reintentar', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Reenviar link de verificación' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Link reenviado')
 })
+
+test('explica que la recuperación automática aún no está disponible y ofrece un contacto real', () => {
+  render(<MemoryRouter><LoginPage /></MemoryRouter>)
+  expect(screen.getByText(/la recuperación automática todavía no está disponible/i)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'vías de contacto' })).toHaveAttribute('href', '/privacidad')
+})
