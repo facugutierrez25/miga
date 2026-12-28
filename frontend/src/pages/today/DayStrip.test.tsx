@@ -29,3 +29,30 @@ test('el resumen conserva una fila por grupo y deja leer los nombres completos',
     style.remove()
   }
 })
+
+test('desplaza únicamente la tira para dejar visible la comida seleccionada', () => {
+  const meals = Array.from({ length: 9 }, (_, i) => ({
+    id: i + 1, name: `Comida ${i + 1}`, displayOrder: i, portions: [],
+  }))
+  const props = { meals, records: [], nextId: 9, onSelect: vi.fn(), total: 0, done: 0, rows: [] }
+  const { rerender } = render(<DayStrip {...props} selectedId={1} />)
+  const strip = screen.getByRole('group', { name: 'Comidas del día' })
+  const buttons = within(strip).getAllByRole('button')
+  Object.defineProperty(strip, 'clientWidth', { value: 264 })
+  buttons.forEach((button, i) => {
+    Object.defineProperty(button, 'offsetLeft', { value: i * 44 })
+    Object.defineProperty(button, 'offsetWidth', { value: 44 })
+  })
+  rerender(<DayStrip {...props} selectedId={9} />)
+  expect(strip.scrollLeft).toBe(132)
+  expect(buttons[8]).toHaveAttribute('aria-pressed', 'true')
+  expect(buttons[8]).toHaveAccessibleDescription('Próxima comida')
+  expect(strip.querySelector('.banda')).toHaveStyle({ transform: 'translateX(800%)' })
+  expect(strip.querySelector('.banda')?.getAttribute('style')).toContain('max(var(--meal-slot-min),')
+  rerender(<DayStrip {...props} selectedId={1} />)
+  expect(strip.scrollLeft).toBe(0)
+  expect(buttons[0]).not.toHaveAccessibleDescription()
+  rerender(<DayStrip {...props} selectedId={undefined} nextId={undefined} />)
+  expect(strip.querySelector('.banda')).toBeNull()
+  expect(strip.querySelector('[data-sigue]')).toBeNull()
+})
