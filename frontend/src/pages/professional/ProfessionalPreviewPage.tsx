@@ -25,14 +25,44 @@ export function InternalPreviewDashboard() {
   const link: PatientLink = { consentId: 1, patientId: 1, firstName: 'Sofía Martínez',
     choices: { currentPlan: true, weekSummary: true, mealRecords: true, proposePlan: false }, recordsFrom: previousDay(date, 6) }
   const plan: CurrentPlan = { plan: { createdAt: previousDay(date, 6), mode: 'ESTRUCTURADO', meals: [
-    { name: 'Desayuno', suggestedTime: '08:00', weekdays: null, portions: [{ group: 'Cereales', portions: 1 }, { group: 'Frutas', portions: 1 }] },
-    { name: 'Almuerzo', suggestedTime: '13:00', weekdays: null, portions: [{ group: 'Proteínas', portions: 2 }, { group: 'Verduras', portions: 2 }] },
+    { name: 'Desayuno', suggestedTime: '08:00', weekdays: null, portions: [{ group: 'Cereales', portions: 1 }, { group: 'Frutas', portions: 1 }, { group: 'Lácteos', portions: 1 }] },
+    { name: 'Almuerzo', suggestedTime: '13:00', weekdays: null, portions: [{ group: 'Proteínas', portions: 2 }, { group: 'Verduras', portions: 2 }, { group: 'Cereales', portions: 1 }] },
+    { name: 'Merienda', suggestedTime: '17:00', weekdays: null, portions: [{ group: 'Frutas', portions: 1 }, { group: 'Lácteos', portions: 1 }] },
+    { name: 'Cena', suggestedTime: '20:30', weekdays: null, portions: [{ group: 'Proteínas', portions: 1 }, { group: 'Verduras', portions: 1 }, { group: 'Cereales', portions: 1 }] },
   ] } }
-  const summary: SummaryDay[] = [6,5,4,3,2,1,0].map((days, i) => ({
-    date: previousDay(date, days), hasData: i !== 3, hasPlan: true, totalRecorded: i === 3 ? 0 : i % 2 ? 5 : 6, totalGoal: 6,
-  }))
-  const records: MealRecord[] = [{ date, meal: 'Desayuno', noteText: 'Tostada y una manzana.',
-    items: [{ food: 'Manzana', quantity: 1, unit: 'u', group: 'Frutas', portions: 1, origin: null, ruleType: null, userDefined: false }] }]
+  // Datos inventados exclusivamente para probar la interfaz. Se derivan los totales
+  // de los registros para que el resumen y las anotaciones sean coherentes.
+  const food = (name: string, quantity: number, unit: string, group: string, portions: number): MealRecord['items'][number] =>
+    ({ food: name, quantity, unit, group, portions, origin: null, ruleType: null, userDefined: false })
+  const menus: Omit<MealRecord, 'date'>[][] = [
+    [
+      { meal: 'Desayuno', noteText: 'Tostada, manzana y yogur natural.', items: [food('Pan integral', 1, 'rebanada', 'Cereales', 1), food('Manzana', 1, 'u', 'Frutas', 1), food('Yogur natural', 1, 'vaso', 'Lácteos', 1)] },
+      { meal: 'Almuerzo', noteText: 'Pollo con arroz y ensalada de tomate y zanahoria.', items: [food('Pollo', 120, 'g', 'Proteínas', 2), food('Arroz cocido', 0.5, 'taza', 'Cereales', 1), food('Ensalada', 2, 'tazas', 'Verduras', 2)] },
+      { meal: 'Merienda', noteText: 'Yogur con banana.', items: [food('Yogur natural', 1, 'vaso', 'Lácteos', 1), food('Banana', 1, 'u', 'Frutas', 1)] },
+      { meal: 'Cena', noteText: 'Tortilla con verduras y una tostada.', items: [food('Huevo', 1, 'u', 'Proteínas', 1), food('Verduras cocidas', 1, 'taza', 'Verduras', 1), food('Pan integral', 1, 'rebanada', 'Cereales', 1)] },
+    ],
+    [
+      { meal: 'Desayuno', noteText: 'Avena con leche y pera.', items: [food('Avena', 30, 'g', 'Cereales', 1), food('Leche', 1, 'vaso', 'Lácteos', 1), food('Pera', 1, 'u', 'Frutas', 1)] },
+      { meal: 'Almuerzo', noteText: 'Merluza al horno, puré y ensalada.', items: [food('Merluza', 120, 'g', 'Proteínas', 2), food('Puré de papa', 0.5, 'taza', 'Cereales', 1), food('Ensalada', 2, 'tazas', 'Verduras', 2)] },
+      { meal: 'Merienda', noteText: 'Mandarina y yogur.', items: [food('Mandarina', 1, 'u', 'Frutas', 1), food('Yogur natural', 1, 'vaso', 'Lácteos', 1)] },
+      { meal: 'Cena', noteText: 'Arroz con huevo y zapallitos.', items: [food('Arroz cocido', 0.5, 'taza', 'Cereales', 1), food('Huevo', 1, 'u', 'Proteínas', 1), food('Zapallitos', 1, 'taza', 'Verduras', 1)] },
+    ],
+  ]
+  const days = [6, 5, 4, 3, 2, 1, 0].map(daysAgo => previousDay(date, daysAgo))
+  const records: MealRecord[] = []
+  const mealCounts = [4, 3, 4, 0, 4, 3, 2]
+  days.forEach((day, i) => {
+    records.push(...menus[i % menus.length].slice(0, mealCounts[i]).map(record => ({ ...record, date: day })))
+  })
+  const totalGoal = plan.plan?.meals.reduce((total, meal) => total + meal.portions.reduce((sum, portion) => sum + portion.portions, 0), 0) ?? null
+  const summary: SummaryDay[] = days.map(day => {
+    const dayRecords = records.filter(record => record.date === day)
+    return {
+      date: day, hasData: dayRecords.length > 0, hasPlan: true, totalGoal,
+      totalRecorded: dayRecords.reduce((sum, record) => sum + record.items.reduce((total, item) => total + (item.portions ?? 0), 0), 0),
+    }
+  })
+  records.sort((a, b) => b.date.localeCompare(a.date))
   return <section className="pro-page" aria-label="Miga Profesional · acceso interno">
     <header className="pro-heading"><h1>Pacientes</h1><p className="pro-muted">Acceso interno de prueba. No hay acceso a pacientes reales ni se guardan datos.</p></header>
     <div className="pro-workspace-tools">
