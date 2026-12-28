@@ -22,7 +22,7 @@ export function InternalPreviewDashboard() {
   const [tab, setTab] = useState<Tab>('plan')
   const [practiceInvite, setPracticeInvite] = useState(false)
   const date = today()
-  const link: PatientLink = { consentId: 1, patientId: 1, firstName: 'Persona de ejemplo',
+  const link: PatientLink = { consentId: 1, patientId: 1, firstName: 'Sofía Martínez',
     choices: { currentPlan: true, weekSummary: true, mealRecords: true, proposePlan: false }, recordsFrom: previousDay(date, 6) }
   const plan: CurrentPlan = { plan: { createdAt: previousDay(date, 6), mode: 'ESTRUCTURADO', meals: [
     { name: 'Desayuno', suggestedTime: '08:00', weekdays: null, portions: [{ group: 'Cereales', portions: 1 }, { group: 'Frutas', portions: 1 }] },
@@ -49,17 +49,16 @@ export function InternalPreviewDashboard() {
         </section>
       </details>
     </div>
-    {example && <p className="pro-muted" role="status">Datos de ejemplo, sólo para esta vista.</p>}
     <div className="pro-layout">
       <section className="pro-card pro-patients" aria-label="Pacientes vinculados"><header className="pro-list-header">
-        <h2>Tus pacientes</h2><span className="pro-list-count">{example ? '1 ejemplo' : '0'}</span>
+        <h2>Tus pacientes</h2><span className="pro-list-count">{example ? '1' : '0'}</span>
       </header>
       {example ? <ul className="pro-patient-list"><li><button type="button" className="pro-patient-button" aria-pressed={selected}
-        onClick={() => setSelected(true)}><PatientAvatar link={link} /><span className="pro-patient-info"><strong>Persona de ejemplo</strong><small>3 secciones</small></span><span className="pro-patient-arrow" aria-hidden="true">›</span></button></li></ul>
+        onClick={() => setSelected(true)}><PatientAvatar link={link} /><span className="pro-patient-info"><strong>{link.firstName}</strong><small>3 secciones</small></span><span className="pro-patient-arrow" aria-hidden="true">›</span></button></li></ul>
         : <p className="pro-muted">No hay pacientes vinculados en esta página.</p>}
       </section>
       {example && selected ? <section className="pro-card pro-detail" aria-label="Ficha de ejemplo">
-        <header className="pro-detail-header"><PatientAvatar link={link}/><div><h2>Persona de ejemplo</h2><p className="pro-muted">Datos simulados</p></div></header>
+        <header className="pro-detail-header"><PatientAvatar link={link}/><div><h2>{link.firstName}</h2><p className="pro-muted">Información compartida</p></div></header>
         <nav className="pro-tabs" aria-label="Información de ejemplo">
           {([['plan', 'Plan vigente'], ['summary', 'Resumen'], ['records', 'Anotaciones']] as const).map(([value,label]) =>
             <button type="button" key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}
