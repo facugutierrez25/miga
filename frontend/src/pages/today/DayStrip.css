@@ -14,4 +14,4 @@
 
 .tira__dia { min-width: 44px; min-height: 44px; background: transparent; border: 0; color: var(--ink); }
 .tira__pie { background: transparent; color: var(--ink); border: 0; border-top: 1px solid var(--line); min-height: 44px; text-align: left; }
-.tira__grid { overflow-x: auto; grid-auto-columns: minmax(44px, 1fr); }
+.tira__grid { --meal-slot-min: 44px; overflow-x: auto; grid-auto-columns: minmax(var(--meal-slot-min), 1fr); }
