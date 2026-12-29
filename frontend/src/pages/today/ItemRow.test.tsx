@@ -385,3 +385,24 @@ test('un ítem con grupos flexible conserva las porciones y permite quitar solo 
   await waitFor(() => expect(onPatched).toHaveBeenCalledWith(result))
   expect(recordsApi.patchItem).toHaveBeenCalledWith('tok', '2025-01-01', item.id, { flexible: false, saveAsRule: false })
 })
+
+test('alimentos simples y compuestos mantienen Corregir en el mismo carril, con menú secundario', async () => {
+  const compound = [barEntry(11, 1), barEntry(12, 2)]
+  const single = { ...barEntry(13, 3), food: 'Fruta', occurrenceId: 'single' }
+  setupRemoval([...compound, single])
+  renderToday()
+  await openDetails()
+  const groupEdit = screen.getByRole('button', { name: 'Corregir grupos de barrita' })
+  const singleEdit = screen.getByRole('button', { name: 'Corregir Fruta' })
+  expect(groupEdit).toHaveClass('nota-item__edit')
+  expect(singleEdit).toHaveClass('nota-item__edit')
+  const actions = groupEdit.closest<HTMLElement>('.nota-compuesto__actions')!
+  expect(within(actions).getByRole('button', { name: 'Más opciones de barrita' })).toBeVisible()
+  expect(actions.firstElementChild).toBe(groupEdit)
+  fireEvent.click(groupEdit)
+  expect(groupEdit).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(singleEdit)
+  expect(screen.getByRole('button', { name: 'Menos porciones de Fruta' }).closest('.nota-item__linea')).toHaveClass('nota-item__linea--editing')
+  expect(recordsApi.patchItem).not.toHaveBeenCalled()
+  expect(recordsApi.removeItem).not.toHaveBeenCalled()
+})

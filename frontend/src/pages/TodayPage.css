@@ -513,9 +513,8 @@
   cursor: pointer;
 }
 
-.nota-item__edit:hover {
-  color: var(--ink);
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .nota-item__edit:hover { color: var(--ink); background: var(--surface-2); }
 }
 
 .nota-compuesto {

@@ -76,7 +76,8 @@ export const MealNoteSection = memo(function MealNoteSection({
   const deleteRef = useRef<HTMLButtonElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
   const understoodRef = useRef<HTMLHeadingElement>(null)
-  const pendingFocus = useRef<'confirmar' | 'borrar' | 'textarea' | 'understood' | null>(null)
+  const editRef = useRef<HTMLButtonElement>(null)
+  const pendingFocus = useRef<'confirmar' | 'borrar' | 'textarea' | 'understood' | 'editar' | null>(null)
 
   const hasNote = !!mealDay?.noteText
   const items = mealDay?.items ?? []
@@ -137,6 +138,7 @@ export const MealNoteSection = memo(function MealNoteSection({
     if (target === 'confirmar') confirmRef.current?.focus()
     else if (target === 'borrar') deleteRef.current?.focus()
     else if (target === 'understood') understoodRef.current?.focus()
+    else if (target === 'editar') editRef.current?.focus()
     else textareaRef.current?.focus()
   })
 
@@ -300,7 +302,10 @@ export const MealNoteSection = memo(function MealNoteSection({
         </ul>}
         {mealDay?.status === 'FLEXIBLE' && !hasRecordedPortions && <p className="muted sm">Cuenta como comida flexible: no se compara con el plan.</p>}
       </> : <NoteEditor onCancelEdit={() => {
+        // Descartar sólo el borrador local, nunca la nota guardada.
+        draftRevision.current += 1
         dirty.current = false
+        pendingFocus.current = hasNote ? 'editar' : 'textarea'
         setText(mealDay?.noteText ?? '')
         baseVersion.current = mealDay?.noteVersion ?? null
         setConflict(false)
@@ -309,7 +314,7 @@ export const MealNoteSection = memo(function MealNoteSection({
         setEditing(false)
       }} meal={meal} textareaId={textareaId} textareaRef={textareaRef} text={text}
         editDraft={editDraft} error={error} loadingSuggestions={loadingSuggestions} suggestions={suggestions}
-        hasNote={hasNote} saving={saving} conflict={conflict} handleSave={handleSave}
+        hasNote={hasNote} hasDraft={editing || text.length > 0} saving={saving} conflict={conflict} handleSave={handleSave}
         deleteRef={deleteRef} confirming={confirming}
         onConfirmDelete={() => { setConfirming(true); pendingFocus.current = 'confirmar' }}
         onCancelDelete={() => { setConfirming(false); pendingFocus.current = 'borrar' }}
@@ -326,7 +331,7 @@ export const MealNoteSection = memo(function MealNoteSection({
       {(hasNote || items.length > 0) && (
         <>
           <div className="fila-links">
-          {hasNote && !editing && <button type="button" className="nota-link" onClick={() => { setEditing(true); pendingFocus.current = 'textarea' }}>Editar</button>}
+          {hasNote && !editing && <button type="button" className="nota-link" ref={editRef} onClick={() => { setEditing(true); pendingFocus.current = 'textarea' }}>Editar</button>}
           <button type="button" className="nota-link" aria-haspopup="dialog"
             aria-expanded={detailOpen} aria-controls={`entendido-dialog-${meal.id}`}
             onClick={event => { event.currentTarget.focus(); setResolveTarget(null); setDetailOpen(true) }}>

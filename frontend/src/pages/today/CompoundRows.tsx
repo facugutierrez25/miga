@@ -59,6 +59,7 @@ export function CompoundRows({ meal, items, date, token, groupsMap, saving, conf
                 {first.appliedRule && <p className="nota-item__regla">{readableRule(first.appliedRule)}</p>}
                 {mention.some(item => item.uncertain) && <span className="understood-tag">cantidad estimada</span>}
               </div>
+              <div className="nota-compuesto__actions">
               <button type="button" className="nota-item__edit" aria-label={`Corregir grupos de ${first.food}`}
                 aria-expanded={expanded} aria-controls={detailId} onClick={() => setExpandedMentions(previous => {
                   const next = new Set(previous)
@@ -72,6 +73,7 @@ export function CompoundRows({ meal, items, date, token, groupsMap, saving, conf
                 resultLabel={mention.map(item =>
                   `${item.portions !== null ? fmt(item.portions) + ' ' : ''}${(item.foodGroupId !== null ? groupsMap[item.foodGroupId]?.name : null) || 'Grupo del plan'}`
                 ).join(' + ')} />
+              </div>
             </div>
             <ul id={detailId} hidden={!expanded} className="nota-items" aria-label={`Grupos de ${first.food}`}>
               {mention.map(item => renderRow(item))}
