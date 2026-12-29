@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { mealStatus } from './mealStatus'
+import { mealStatus, portionDifferenceText } from './mealStatus'
 import type { GroupStatusDto } from '../api/records'
 
 const missing: GroupStatusDto = { foodGroupId: 1, name: 'Cereales', expected: 2, recorded: 1, status: 'CASI' }
@@ -25,7 +25,7 @@ test('respeta el margen del backend y prioriza lo pendiente', () => {
 })
 test('nombra grupos sin nombre y cantidades fraccionarias', () => {
   expect(mealStatus({ status: 'CASI', noteText: 'pan', comparison: [{ ...missing, name: '', recorded: 1.5 }] }).text)
-    .toBe('Faltó 0,5 porciones de un grupo del plan')
+    .toBe('Faltaron 0,5 porciones de un grupo del plan')
 })
 
 test.each([
@@ -64,4 +64,19 @@ test.each([0, 1])('flexible conserva su estado y describe grupos con porciones: 
   expect(result.label).toBe('Flexible')
   expect(result.crumb).toBe('flexible')
   expect(result.text).toBe(recorded ? 'Faltó 1 porción de Proteínas' : 'Flexible')
+})
+
+test('la frase de guardado usa plural al faltar más de un grupo', () => {
+  expect(mealStatus({ status:'CASI', noteText:'pan', comparison:[missing,{ ...missing, foodGroupId:3, name:'Verduras' }] }).text)
+    .toBe('Faltaron 1 porción de Cereales y 1 de Verduras')
+})
+test.each([
+  [1, false, 'Faltó 1 porción de Frutas'],
+  [1.4 - 0.4, false, 'Faltó 1 porción de Frutas'],
+  [2, false, 'Faltaron 2 porciones de Frutas'],
+  [0.5, false, 'Faltaron 0,5 porciones de Frutas'],
+  [1, true, 'De más: 1 porción de Frutas'],
+  [1.5, true, 'De más: 1,5 porciones de Frutas'],
+] as const)('el detalle comparte concordancia y coma decimal para %s, exceso %s', (amount, extra, expected) => {
+  expect(portionDifferenceText(amount, 'Frutas', extra)).toBe(expected)
 })

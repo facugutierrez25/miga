@@ -147,7 +147,7 @@ test('los planes anteriores conservan el detalle de solo lectura', async () => {
   mockGetPlanHistory.mockResolvedValue([{ ...planWithGroups, createdAt: '2026-10-01', supersededAt: '2026-11-01', mealCount: 1 }])
   setup()
   fireEvent.click(await screen.findByRole('button', { name: /Planes anteriores/ }))
-  fireEvent.click(await screen.findByRole('button', { name: /1 comidas/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /1 comida\b/ }))
   expect(screen.getByRole('dialog', { name: 'Detalle del plan' })).toBeInTheDocument()
 })
 

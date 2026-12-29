@@ -56,3 +56,10 @@ test('desplaza únicamente la tira para dejar visible la comida seleccionada', (
   expect(strip.querySelector('.banda')).toBeNull()
   expect(strip.querySelector('[data-sigue]')).toBeNull()
 })
+
+
+test.each([[1, 'porción'], [2, 'porciones'], [1.5, 'porciones']] as const)('el pie muestra la concordancia para meta %s', (total, word) => {
+  render(<DayStrip meals={[]} records={[]} selectedId={undefined} nextId={undefined}
+    onSelect={vi.fn()} total={total} done={0} rows={[]} />)
+  expect(screen.getByRole('button', { name: /Tu día por grupo/ })).toHaveTextContent(`0 de ${String(total).replace('.', ',')} ${word}`)
+})

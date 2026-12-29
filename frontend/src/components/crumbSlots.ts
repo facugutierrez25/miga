@@ -1,3 +1,5 @@
+import { displayUnit } from '../lib/displayUnit'
+
 export interface CrumbRow {
   id: number | string
   name: string
@@ -26,5 +28,5 @@ export function crumbSlots(done: number, total: number): { capacity: number; fil
 
 export function crumbsLabel(row: CrumbRow): string {
   const extra = row.done > row.total ? `, ${formatPortions(row.done - row.total)} de más` : ''
-  return `${row.name}: ${formatPortions(row.done)} de ${formatPortions(row.total)} porciones${extra}`
+  return `${row.name}: ${formatPortions(row.done)} de ${formatPortions(row.total)} ${displayUnit('porciones', row.total)}${extra}`
 }

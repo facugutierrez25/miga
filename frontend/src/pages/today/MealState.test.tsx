@@ -10,9 +10,9 @@ import { screen, fireEvent, within } from '@testing-library/react'
 import { test, expect } from 'vitest'
 test.each([
   { names: ['Proteínas'], amounts: [1], expected: 'Faltó 1 porción de Proteínas' },
-  { names: ['Proteínas', 'Cereales'], amounts: [1, 2], expected: 'Faltó 1 porción de Proteínas y 2 de Cereales' },
-  { names: ['Proteínas', 'Cereales', 'Verduras'], amounts: [2, 1, 0.5], expected: 'Faltó 2 porciones de Proteínas, 1 de Cereales y 0,5 de Verduras' },
-  { names: [''], amounts: [2], expected: 'Faltó 2 porciones de un grupo del plan' },
+  { names: ['Proteínas', 'Cereales'], amounts: [1, 2], expected: 'Faltaron 1 porción de Proteínas y 2 de Cereales' },
+  { names: ['Proteínas', 'Cereales', 'Verduras'], amounts: [2, 1, 0.5], expected: 'Faltaron 2 porciones de Proteínas, 1 de Cereales y 0,5 de Verduras' },
+  { names: [''], amounts: [2], expected: 'Faltaron 2 porciones de un grupo del plan' },
 ])('describe las faltas: $expected', async ({ names, amounts, expected }) => {
   mockGetMyPlan.mockResolvedValue(twoMealPlan)
   mockGetDayRecord.mockResolvedValue({ ...emptyDay, meals: [{ mealId: 1, status: 'MIXED' as const, noteId: 1, noteVersion: 0, noteText: 'comida', items: [], comparison: [
@@ -29,7 +29,7 @@ test.each([
   const differences = screen.getByRole('region', { name: 'Desayuno' }).querySelectorAll('.dif li')
   expect(differences).toHaveLength(names.length + 1)
   names.forEach((name, index) => {
-    expect(differences[index]).toHaveTextContent(`Faltó ${String(amounts[index]).replace('.', ',')} ${amounts[index] === 1 ? 'porción' : 'porciones'} de ${name || 'un grupo del plan'}`)
+    expect(differences[index]).toHaveTextContent(`${amounts[index] === 1 ? 'Faltó' : 'Faltaron'} ${String(amounts[index]).replace('.', ',')} ${amounts[index] === 1 ? 'porción' : 'porciones'} de ${name || 'un grupo del plan'}`)
     expect(differences[index].querySelector('.nota-item__dot')).toHaveAttribute('aria-hidden', 'true')
   })
 })
