@@ -1,17 +1,28 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import OnboardingPage from './OnboardingPage'
 
-vi.mock('../auth/authTypes', () => ({ useAuth: () => ({ firstName: 'Ana', token: 'token' }) }))
+const profile = vi.hoisted(() => ({ firstName: 'Ana' as string | null }))
+vi.mock('../auth/authTypes', () => ({ useAuth: () => ({ firstName: profile.firstName, token: 'token' }) }))
+afterEach(() => { profile.firstName = 'Ana' })
+
+test('explica el uso del nombre sin prometer que nunca se comparte', () => {
+  profile.firstName = null
+  render(<MemoryRouter><OnboardingPage /></MemoryRouter>)
+  expect(screen.getByText('Usamos tu nombre para personalizar la app.')).toBeVisible()
+  expect(screen.queryByText(/No lo compartimos con nadie/)).not.toBeInTheDocument()
+})
 
 test('lleva el foco al título al avanzar y volver entre pasos', () => {
   render(<MemoryRouter><OnboardingPage /></MemoryRouter>)
   expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  expect(screen.getByText(/Si tenés un plan de tu nutricionista, tenelo a mano/)).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
   expect(screen.getByRole('heading', { name: '¿Cuántas comidas tiene tu plan?' })).toHaveFocus()
   fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
   expect(screen.getByRole('heading', { name: '¿Cómo se llaman tus comidas?' })).toHaveFocus()
+  expect(screen.getByText(/Usá los nombres que reconocés para tus comidas/)).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
   expect(screen.getByRole('heading', { name: '¿Cuántas comidas tiene tu plan?' })).toHaveFocus()
 })
@@ -44,7 +55,7 @@ test('recupera nombres y horarios al reducir y volver a aumentar la cantidad', (
   expect(screen.getByLabelText('Hora de la comida 4')).toHaveValue('21:15')
   fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
   expect(screen.getByText('3 de 3')).toBeVisible()
-  expect(screen.getByText(/Usá las equivalencias que te dio tu nutricionista/)).toBeVisible()
+  expect(screen.getByText(/Si tenés indicaciones de tu nutricionista, usá sus equivalencias/)).toBeVisible()
   expect(screen.queryByText(/100.*g de pollo/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Cargar porciones' }))
   expect(JSON.parse(screen.getByTestId('plan-draft').textContent!)).toHaveLength(4)

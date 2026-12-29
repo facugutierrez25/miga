@@ -43,7 +43,7 @@ function Step0({
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>¿Cómo te llamás?</h1>
         <p className="ob-step__example">
-          Usamos tu nombre para personalizar la app. No lo compartimos con nadie.
+          Usamos tu nombre para personalizar la app.
         </p>
         <div className="register-field">
           <label htmlFor="ob-first-name">Nombre <span aria-hidden="true">*</span></label>
@@ -93,7 +93,7 @@ function Step1({ onNext, onSkip, onImport }: { onNext: () => void; onSkip: () =>
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>Vamos a cargar tu plan juntos</h1>
         <p className="ob-step__example">
-          En tres pasos vamos a preparar las comidas de tu plan. Tené a mano lo que te indicó tu nutricionista.
+          En tres pasos vamos a preparar tus comidas. Si tenés un plan de tu nutricionista, tenelo a mano.
         </p>
       </div>
       <div className="ob-step__actions">
@@ -155,7 +155,7 @@ function Step3({
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>¿Cómo se llaman tus comidas?</h1>
         <p className="ob-step__example">
-          Usá los nombres que usa tu nutricionista. La hora es opcional.
+          Usá los nombres que reconocés para tus comidas. La hora es opcional.
         </p>
         <div className="ob-meals">
           {meals.map((m, i) => (
@@ -197,7 +197,7 @@ function Step4({ meals, onNext, onBack }: { meals: MealDraft[]; onNext: () => vo
         <p className="ob-step__example">
           En Mi plan, tocá cada comida y anotá las porciones de cada grupo tal como figuran en tu plan.
           <br /><br />
-          Por ejemplo, si tu plan dice 2 porciones de proteínas en el almuerzo, cargá 2 en ese grupo. Usá las equivalencias que te dio tu nutricionista.
+          Por ejemplo, si tu plan dice 2 porciones de proteínas en el almuerzo, cargá 2 en ese grupo. Si tenés indicaciones de tu nutricionista, usá sus equivalencias.
         </p>
         <ul className="ob-meal-preview">
           {meals.map((m, i) => (
