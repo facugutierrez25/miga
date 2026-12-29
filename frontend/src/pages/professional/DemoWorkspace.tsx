@@ -14,6 +14,7 @@ export default function DemoWorkspace({ token, startEditing = false }: { token:s
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [editing,setEditing]=useState(startEditing)
+  const [editMeal,setEditMeal]=useState<number|null>(null)
   const [role,setRole]=useState<Role>('professional')
   const [capture,setCapture]=useState(false)
   const [person,setPerson]=useState(0)
@@ -46,7 +47,7 @@ export default function DemoWorkspace({ token, startEditing = false }: { token:s
       if(!controller.signal.aborted)setBusy(false)
     }
   }
-  function reload(){setDoc(null);setError('');setNotice('');setRetry(n=>n+1)}
+  function reload(){setEditMeal(null);setDoc(null);setError('');setNotice('');setRetry(n=>n+1)}
   if(!doc) return <section className="demo-controls">{error?<><p role="alert">{error}</p><button type="button" className="accreditation-secondary" onClick={reload}>Volver a cargar</button></>:<p role="status">Cargando demo…</p>}</section>
   const data=doc.data??defaultDemo()
   return <section className="demo-workspace" aria-label="Entorno de demostración">
@@ -54,15 +55,15 @@ export default function DemoWorkspace({ token, startEditing = false }: { token:s
       <p className="accreditation-muted">Entorno de demostración · sin acceso a usuarios reales</p>
       {capture ? <button type="button" className="accreditation-secondary" onClick={()=>setCapture(false)}>Salir del modo captura</button> : <nav className="admin-tabs" aria-label="Vistas de demostración">
         {([['free','Miga Gratis'],['professional','Profesional'],['admin','Administración']] as const).map(([value,label])=>
-          <button type="button" key={value} disabled={editing||busy} aria-pressed={role===value} onClick={()=>{setRole(value);setNotice('')}}>{label}</button>)}
+          <button type="button" key={value} disabled={editing||busy} aria-pressed={role===value} onClick={()=>{setRole(value);setEditMeal(null);setNotice('')}}>{label}</button>)}
       </nav>}
-      {!editing&&!capture&&<div className="accreditation-actions"><button type="button" className="accreditation-secondary" disabled={busy} onClick={()=>{setEditing(true);setNotice('')}}>Configurar demo</button><button type="button" className="accreditation-secondary" disabled={busy} onClick={reload}>Actualizar</button><button type="button" className="accreditation-secondary" disabled={busy} onClick={()=>setCapture(true)}>Modo captura</button></div>}
+      {!editing&&!capture&&<div className="accreditation-actions"><button type="button" className="accreditation-secondary" disabled={busy} onClick={()=>{setEditMeal(null);setEditing(true);setNotice('')}}>Configurar demo</button><button type="button" className="accreditation-secondary" disabled={busy} onClick={reload}>Actualizar</button><button type="button" className="accreditation-secondary" disabled={busy} onClick={()=>setCapture(true)}>Modo captura</button></div>}
       {notice&&<p role="status">{notice}</p>}
       {error&&<div role="alert"><p>{error}</p><button type="button" className="accreditation-secondary" disabled={busy} onClick={reload}>Volver a cargar</button></div>}
     </div>
-    {editing?<DemoEditor key={doc.revision} initial={data} initialPerson={person} busy={busy} onSave={data=>void save(data)} onCancel={()=>{setError('');setEditing(false)}}/>:
+    {editing?<DemoEditor key={doc.revision} initial={data} initialPerson={person} initialMeal={editMeal} busy={busy} onSave={data=>void save(data)} onCancel={()=>{setError('');setEditing(false)}}/>:
       role==='professional'?<InternalPreviewDashboard key={doc.revision} data={data}/>:
-        role==='free'?<div className="demo-controls"><label className="demo-person-picker">Persona de la demo<select value={person} onChange={e=>setPerson(Number(e.target.value))}>{data.people.map((p,i)=><option value={i} key={i}>{p.name}</option>)}</select></label><DemoPersonView key={person} person={data.people[person]} busy={busy} configure={()=>{setCapture(false);setEditing(true)}} save={p=>save({...data,people:data.people.map((v,i)=>i===person?p:v)})}/></div>:
+        role==='free'?<div className="demo-controls"><label className="demo-person-picker">Persona de la demo<select value={person} onChange={e=>{setEditMeal(null);setPerson(Number(e.target.value))}}>{data.people.map((p,i)=><option value={i} key={i}>{p.name}</option>)}</select></label><DemoPersonView key={person} person={data.people[person]} busy={busy} startInPlan={editMeal!==null} configure={index=>{setEditMeal(index);setCapture(false);setEditing(true);setNotice('')}} save={p=>save({...data,people:data.people.map((v,i)=>i===person?p:v)})}/></div>:
         <div className="demo-admin-view"><h1>Administración de Miga</h1><Overview data={demoAdminView(data)}/></div>}
   </section>
 }
