@@ -12,6 +12,7 @@ import {
 import type { EditorProps } from './GroupsEditor'
 import FoodRuleForm from './FoodRuleForm'
 import CatalogSearch from './CatalogSearch'
+import CatalogAdjustButton from './CatalogAdjustButton'
 import { readableRule } from '../readableRule'
 
 // Igual que la búsqueda del catálogo: espacios exteriores, mayúsculas y tildes no importan.
@@ -92,14 +93,14 @@ export default function FoodRulesEditor(props: EditorProps) {
                 onSave={save}
               />
             )}
-            {editing !== 'new' && editing?.uid === rule.uid && rule.alcance !== 'USUARIO' && <div>
-              <button autoFocus type="button" onClick={async () => {
-                const next = await mutate(() => adjustFromCatalog(token, rule.uid, plan.planVersion))
-                const adjusted = next?.alimentos.find(food => food.overridesRuleUid === rule.uid)
-                if (adjusted) setEditing(adjusted)
-              }}>Ajustar para mi plan</button>
-              <button type="button" onClick={closeEditor}>Cancelar</button>
-            </div>}
+            {editing !== 'new' && editing?.uid === rule.uid && rule.alcance !== 'USUARIO' &&
+              <CatalogAdjustButton name={rule.alimento} ruleText={rule.textoRegla} disabled={props.disabled}
+                onClose={closeEditor} onConfirm={async () => {
+                  const next = await mutate(() => adjustFromCatalog(token, rule.uid, plan.planVersion))
+                  const adjusted = next?.alimentos.find(food => food.overridesRuleUid === rule.uid)
+                  if (adjusted) setEditing(adjusted)
+                  return !!next
+                }} />}
           </article>
         ))}
       <CatalogSearch {...props} query={query} onAdjusted={openEditor} />

@@ -177,3 +177,8 @@
 
 .plan-rules .hoy-habito__migas button { padding: 0; border: none; background: transparent; color: var(--ink); }
 .plan-rules .hoy-habito__migas .hoy-habito__paso { border: 1px solid var(--line); background: var(--surface); }
+
+/* Incorporar una equivalencia del catálogo requiere una confirmación explícita. */
+.rules-adjust__confirm { display: grid; gap: var(--s2); padding: var(--s3); margin-top: var(--s2); background: var(--surface-2); border-radius: var(--radius-control); }
+.rules-adjust__confirm p { margin: 0; }
+.plan-rules .rules-confirm { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }

@@ -202,7 +202,7 @@ test('compuesto valida grupos y envía componentes con vista previa', async () =
   )
 })
 
-test('busca catálogo, ajusta y abre la regla nueva', async () => {
+test('revisa un alimento del catálogo y sólo lo incorpora después de confirmar', async () => {
   vi.mocked(api.searchCatalog).mockResolvedValue([
     {
       uid: 'catalog',
@@ -230,12 +230,24 @@ test('busca catálogo, ajusta y abre la regla nueva', async () => {
   fireEvent.change(screen.getByLabelText('Buscar alimentos'), { target: { value: 'pe' } })
 
   fireEvent.click(await screen.findByText('Ajustar para mi plan'))
+  const confirm = screen.getByRole('group', { name: 'Confirmar incorporación de Pera' })
+  expect(confirm).toHaveTextContent('¿Agregar Pera a tu plan?')
+  expect(api.adjustFromCatalog).not.toHaveBeenCalled()
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Cancelar' }))
+  expect(screen.queryByRole('group', { name: 'Confirmar incorporación de Pera' })).not.toBeInTheDocument()
+  expect(api.adjustFromCatalog).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustar para mi plan' }))
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Agregar y editar' }), { key: 'Escape' })
+  expect(api.adjustFromCatalog).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustar para mi plan' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar y editar' }))
 
   await waitFor(() => expect(api.adjustFromCatalog).toHaveBeenCalledWith('tok', 'catalog', 3))
 
   expect(await screen.findByDisplayValue('Pera')).toBeInTheDocument()
 
   expect(screen.getByText('Ya ajustado')).toBeDisabled()
+  expect(api.adjustFromCatalog).toHaveBeenCalledTimes(1)
 })
 
 test('crea hábito Cantidad por día con paso 0.5', async () => {
@@ -659,4 +671,26 @@ test('el catálogo muestra error y permite reintentar sin volver a escribir', as
   expect(search).toHaveValue('pera')
   expect(api.searchCatalog).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('una regla heredada del plan también requiere confirmación antes de copiarla', async () => {
+  const inherited = { ...plan.alimentos[0], uid: 'inherited', alimento: 'Yogur', alcance: 'PLAN' }
+  const source = { ...plan, alimentos: [inherited] }
+  vi.mocked(api.getPlanRules).mockResolvedValue(source)
+  vi.mocked(api.adjustFromCatalog).mockResolvedValue({
+    ...source, planVersion: 4, alimentos: [...source.alimentos, { ...inherited, uid: 'adjusted', alcance: 'USUARIO', overridesRuleUid: inherited.uid }],
+  })
+  await open()
+  fireEvent.click(screen.getByRole('button', { name: 'Alimentos' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Editar Yogur' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustar para mi plan' }))
+  const confirmation = screen.getByRole('group', { name: 'Confirmar incorporación de Yogur' })
+  expect(api.adjustFromCatalog).not.toHaveBeenCalled()
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Cancelar' }))
+  expect(api.adjustFromCatalog).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustar para mi plan' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar y editar' }))
+  await waitFor(() => expect(api.adjustFromCatalog).toHaveBeenCalledWith('tok', 'inherited', 3))
+  expect(await screen.findByDisplayValue('Yogur')).toBeInTheDocument()
+  expect(api.adjustFromCatalog).toHaveBeenCalledTimes(1)
 })

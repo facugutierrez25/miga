@@ -6,11 +6,13 @@ import {
 import { useCatalogSearch } from '../../lib/useCatalogSearch'
 import { readableRule } from '../readableRule'
 import type { EditorProps } from './GroupsEditor'
+import CatalogAdjustButton from './CatalogAdjustButton'
 
 export default function CatalogSearch({
   token,
   plan,
   mutate,
+  disabled,
   onAdjusted,
   query,
 }: EditorProps & { query: string; onAdjusted: (rule: FoodRule) => void }) {
@@ -23,6 +25,7 @@ export default function CatalogSearch({
       row?.focus()
       onAdjusted(rule)
     }
+    return !!next
   }
 
   return (
@@ -39,13 +42,13 @@ export default function CatalogSearch({
         const adjusted =
           item.ajustadoPorUid || plan.alimentos.some((r) => r.overridesRuleUid === item.uid)
         return (
-          <article className="rules-card" tabIndex={-1} key={item.uid}>
+          <article className="rules-card" tabIndex={-1} key={JSON.stringify([query, item.uid])}>
             <h4>{item.alimento}</h4>
             <p>{readableRule(item.textoRegla)}</p>
             <span className="rules-secondary">Catálogo</span>
-            <button type="button" disabled={!!adjusted} onClick={event => adjust(item, event.currentTarget.closest('article'))}>
-              {adjusted ? 'Ya ajustado' : 'Ajustar para mi plan'}
-            </button>
+            {adjusted ? <button type="button" disabled>Ya ajustado</button> :
+              <CatalogAdjustButton name={item.alimento} ruleText={item.textoRegla} disabled={disabled}
+                onConfirm={trigger => adjust(item, trigger.closest('article'))} />}
           </article>
         )
       })}
