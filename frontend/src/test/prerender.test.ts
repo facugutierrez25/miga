@@ -6,7 +6,10 @@ import { readFileSync } from 'node:fs'
 test('la portada entrega contenido real sin navegador ni datos personales', () => {
   const html = render()
   expect(html.match(/<h1[ >]/g)).toHaveLength(1)
-  expect(html).toContain('Anotá lo que comiste.')
+  expect(html).toContain('Seguí tu plan sin complicarte')
+  expect(html).toContain('Miga Profesional · Beta por invitación')
+  expect(html).toContain('PDF con texto seleccionable')
+  expect(html).toContain('href="#profesionales"')
   expect(html).toContain('Pizza con amigos')
   expect(html).toContain('Tus hábitos también se anotan.')
   expect(html).toContain('href="/register"')

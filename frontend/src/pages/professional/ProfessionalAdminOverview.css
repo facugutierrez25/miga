@@ -4,8 +4,8 @@
 .admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin-block: var(--s3); }
 .admin-metric { background: var(--surface-2); border-radius: var(--radius-control); padding: var(--s3); min-width: 0; }
 .admin-metric dt { font-size: var(--fs-sm); color: var(--text-secondary); line-height: 20px; }
-.admin-metric dd { margin: var(--s1) 0 0; color: var(--ink); font: 700 clamp(1.5rem, 6vw, 2rem)/1.2 var(--font-display); overflow-wrap: anywhere; }
-.admin-metric small, .admin-rate small { display: block; margin-top: var(--s1); color: var(--text-secondary); font-size: var(--fs-cap); line-height: 18px; }
+.admin-metric dd { margin: var(--s1) 0 0; color: var(--ink); font: 700 clamp(1.5rem, 6vw, 2rem)/1.2 var(--font-display); overflow-wrap: anywhere; letter-spacing: -0.04em; font-kerning: normal; }
+.admin-metric small, .admin-rate small { display: block; margin-top: var(--s1); color: var(--text-secondary); font-size: var(--fs-cap); line-height: 18px; letter-spacing: normal; }
 .admin-chart-title { margin-top: var(--s4); }
 .admin-chart { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s2); }
 .admin-chart li { display: grid; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-width: 0; }
@@ -16,7 +16,7 @@
 .admin-list dt { min-width: 0; font-size: var(--fs-sm); line-height: 20px; }
 .admin-list dd { text-align: right; margin: 0; font-weight: 600; font-size: var(--fs-sm); }
 .admin-rate, .admin-note { border-radius: var(--radius-control); padding: var(--s3); background: var(--surface-2); margin-block: var(--s3); }
-.admin-rate > strong { display: block; font: 700 1.75rem/1.2 var(--font-display); }
+.admin-rate > strong { display: block; font: 700 1.75rem/1.2 var(--font-display); letter-spacing: -0.04em; font-kerning: normal; }
 .admin-rate > span { display: block; margin-top: var(--s1); font-weight: 600; }
 .admin-note p { color: var(--text-secondary); font-size: var(--fs-sm); }
 .admin-tabs { display: flex; flex-wrap: wrap; gap: var(--s1); margin-bottom: var(--s4); padding: var(--s1); background: var(--surface-2); border-radius: var(--radius-control); }
