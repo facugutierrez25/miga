@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { mockGetMyPlan, mockGetDayRecord, mockGetSuggestions, mockSaveNote, mockDeleteNote, proteinGroups, emptyDay, dayWithNote } from './test-utils'
 import { act, render, screen, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import AppLayout from '../../components/AppLayout'
+import { useAuth } from '../../auth/authTypes'
 import { expect, test, vi, afterEach } from 'vitest'
 import TodayPage from '../TodayPage'
 
@@ -276,4 +278,33 @@ test('save toast stays at page level while the understood sheet is open and expi
   expect(within(screen.getByRole('dialog')).queryByText('Guardado. Anotada.')).toBeNull()
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 3300)) })
   expect(screen.queryByText('Guardado. Anotada.')).toBeNull()
+})
+
+test('conserva el borrador al navegar por las pestañas sin guardarlo ni compartirlo con otra sesión',async()=>{
+  mockGetMyPlan.mockResolvedValue({foodGroups:proteinGroups,meals:meals.slice(0,2)})
+  mockGetDayRecord.mockResolvedValue(emptyDay)
+  const auth=vi.mocked(useAuth)
+  const original=auth()
+  function route(){
+    return <MemoryRouter initialEntries={['/hoy']}><Routes><Route element={<AppLayout/>}>
+      <Route path="/hoy" element={<TodayPage/>}/>
+      <Route path="/semana" element={<h1>Semana</h1>}/>
+      <Route path="/mi-plan" element={<h1>Mi plan</h1>}/>
+    </Route></Routes></MemoryRouter>
+  }
+  const view=render(route())
+  fireEvent.click(await screen.findByRole('button',{name:/Almuerzo, 13:00/}))
+  fireEvent.change(screen.getByRole('textbox'),{target:{value:'borrador privado de prueba'}})
+  fireEvent.click(screen.getByRole('link',{name:'Semana'}))
+  expect(screen.getByRole('heading',{name:'Semana'})).toBeVisible()
+  fireEvent.click(screen.getByRole('link',{name:'Mi plan'}))
+  fireEvent.click(screen.getByRole('link',{name:'Hoy'}))
+  expect(await screen.findByRole('textbox')).toHaveValue('borrador privado de prueba')
+  expect(screen.getByRole('heading',{name:'Almuerzo',level:2})).toBeVisible()
+  expect(mockSaveNote).not.toHaveBeenCalled()
+  expect(JSON.stringify(localStorage)).not.toContain('borrador privado de prueba')
+  expect(JSON.stringify(sessionStorage)).not.toContain('borrador privado de prueba')
+  auth.mockReturnValue({...original,email:'otra@example.test',token:'otro-token'})
+  view.rerender(route())
+  expect(await screen.findByRole('textbox')).toHaveValue('')
 })
