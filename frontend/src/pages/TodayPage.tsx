@@ -18,7 +18,7 @@ import {
 } from './today/helpers'
 import Skeleton, { LoadingSkeleton } from '../components/Skeleton'
 import { useMemo, useState, useCallback, useEffect } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams, useOutletContext } from 'react-router-dom'
 import { useAuth } from '../auth/authTypes'
 import Brand from '../components/Brand'
 import { useTitle } from '../hooks/useTitle'
@@ -56,7 +56,9 @@ function TodayContent() {
   const { data: dayRecord, setData: setDayRecord, status: dayStatus, retry: retryDay, reload: reloadDay } = useDayRecord(token, email, date)
   const loading = planLoad.status === 'loading' || (!!plan && dayStatus === 'loading' && !dayRecord)
   const dayError = dayStatus === 'error'
-  const [drafts] = useState<DraftStore>(() => new Map())
+  const sessionDrafts = useOutletContext<DraftStore | null>()
+  const [localDrafts] = useState<DraftStore>(() => new Map())
+  const drafts = sessionDrafts ?? localDrafts
   const groupsMap = useMemo(() => plan ? buildGroupsMap(plan.foodGroups ?? []) : {}, [plan])
 
   function changeDay(delta: number) {
@@ -136,7 +138,8 @@ function TodayContent() {
   const name = firstName ?? formatName(email ?? undefined)
   const meals = plan?.meals.slice().sort((a, b) => a.displayOrder - b.displayOrder) ?? []
   const nextIndex = isToday ? findCurrentMealIndex(meals, now, dayRecord?.meals) : -1
-  const initialIndex = nextIndex >= 0 ? nextIndex : findInitialMealIndex(meals, dayRecord?.meals)
+  const pendingIndex = meals.findIndex(meal => drafts.get(`${date}-${meal.id}`)?.dirty)
+  const initialIndex = pendingIndex >= 0 ? pendingIndex : nextIndex >= 0 ? nextIndex : findInitialMealIndex(meals, dayRecord?.meals)
   const [selection, setSelection] = useState<{ date: string; id: number | undefined; nextId: number | undefined } | null>(null)
   const nextId = meals[nextIndex]?.id
   const hasDraft = [...drafts.entries()].some(([key, draft]) => key.startsWith(`${date}-`) && draft.dirty)

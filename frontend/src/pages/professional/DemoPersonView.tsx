@@ -33,7 +33,17 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
   const [mealIndex,setMealIndex]=useState(0)
   const [weekView,setWeekView]=useState<'day'|'sheet'>('day')
   const [open,setOpen]=useState(false)
-  const [draft,setDraft]=useState<string|null>(null)
+  const [drafts,setDrafts]=useState<Record<string,string>>({})
+  const draftKey=`${dayAgo}-${mealIndex}`
+  const draft=drafts[draftKey]??null
+  function setDraft(text:string|null){
+    setDrafts(current=>{
+      if(text!==null)return {...current,[draftKey]:text}
+      const next={...current}
+      delete next[draftKey]
+      return next
+    })
+  }
   const [totals,setTotals]=useState(false)
   const date=demoToday(), selectedDate=demoDay(date,dayAgo)
   const view=demoPersonView(person,date)
@@ -62,13 +72,13 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
     </nav>
     {screen==='today' ? <div className="hoy-page demo-patient-page"><header className="hoy-header">
       <div className="hoy-header__top"><span>{selectedDate}</span><nav className="hoy-fecha-nav" aria-label="Navegación por fecha">
-        <button type="button" className="hoy-fecha-nav__btn" disabled={dayAgo===6} onClick={()=>{setDayAgo(d=>d+1);setDraft(null)}} aria-label="Día anterior">‹</button>
+        <button type="button" className="hoy-fecha-nav__btn" disabled={dayAgo===6} onClick={()=>{setDayAgo(d=>d+1)}} aria-label="Día anterior">‹</button>
         <span className="hoy-fecha-nav__label">{dayAgo===0?'Hoy':dayAgo===1?'Ayer':selectedDate}</span>
-        <button type="button" className="hoy-fecha-nav__btn" disabled={dayAgo===0} onClick={()=>{setDayAgo(d=>d-1);setDraft(null)}} aria-label="Día siguiente">›</button>
+        <button type="button" className="hoy-fecha-nav__btn" disabled={dayAgo===0} onClick={()=>{setDayAgo(d=>d-1)}} aria-label="Día siguiente">›</button>
       </nav></div>
       <h1 className="hoy-header__titulo">Hola, {person.name.split(' ')[0]}<span className="punto-miga">.</span></h1></header>
       <div className="hoy-body">
-        <DayStrip meals={meals} records={records} selectedId={mealIndex+1} nextId={dayAgo===0?next:undefined} onSelect={id=>{setMealIndex((id??1)-1);setDraft(null)}}
+        <DayStrip meals={meals} records={records} selectedId={mealIndex+1} nextId={dayAgo===0?next:undefined} onSelect={id=>{setMealIndex((id??1)-1)}}
           total={rows.reduce((s,r)=>s+r.total,0)} done={rows.reduce((s,r)=>s+r.done,0)} rows={rows}/>
         <section className="comida" aria-label={active.name}>
           <div className="comida__cab"><h2>{active.name}</h2><span className="comida__hora">{active.time}</span><StatusChip status={mealStatus(person,mealIndex,dayAgo)}/></div>
@@ -78,7 +88,7 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
               {DEMO_GROUPS.map(g=>{const delta=Math.round(10*((activeRecord.items.filter(i=>i.group===g).reduce((s,i)=>s+(i.portions??0),0))-(active.portions.find(p=>p.group===g)?.portions??0)))/10
                 return delta!==0&&activeRecord.items.length>0?<li key={g}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(g)].token})`}}/>{delta<0?'Faltó':'De más:'} {Math.abs(delta)} {Math.abs(delta)===1?'porción':'porciones'} de {g}</li>:null})}
               </ul><div className="fila-links"><button type="button" className="nota-link" onClick={()=>setDraft(activeRecord.noteText??'')}>Editar</button><button type="button" className="nota-link" onClick={()=>setOpen(true)}>Así lo entendí</button></div>
-            </>:<><label htmlFor="demo-note" className="nota-label">¿Qué comiste?</label><textarea id="demo-note" className="nota-textarea" maxLength={400} rows={3} value={draft??''} onChange={e=>setDraft(e.target.value)} placeholder="Anotá lo que comiste…"/>
+            </>:<><label htmlFor="demo-note" className="nota-label">¿Qué comiste?</label><textarea id="demo-note" className="nota-textarea" maxLength={400} rows={3} disabled={busy} value={draft??''} onChange={e=>setDraft(e.target.value)} placeholder="Anotá lo que comiste…"/>
               <div className="nota-acciones"><button type="button" className="nota-btn-guardar" disabled={busy||!draft?.trim()} onClick={async()=>{
                 if(!draft?.trim())return
                 const existing=person.records.find(r=>r.dayAgo===dayAgo&&r.mealIndex===mealIndex)

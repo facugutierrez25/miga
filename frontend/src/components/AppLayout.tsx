@@ -2,6 +2,8 @@ import React, { lazy, Suspense, useState } from 'react'
 import { Link, Outlet, useMatch } from 'react-router-dom'
 import Brand from './Brand'
 import { LoadingSkeleton } from './Skeleton'
+import { useAuth } from '../auth/authTypes'
+import type { DraftStore } from '../pages/today/MealNoteSection'
 import './AppLayout.css'
 
 const ActivityTracker = import.meta.env.VITE_ACTIVITY_METRICS_ENABLED === 'true' ? lazy(() => import('./AppActivityTracker')) : null
@@ -75,6 +77,14 @@ function NavItem({ to, label, Icon }: { to: string; label: string; Icon: () => R
 }
 
 export default function AppLayout() {
+  const { token, email } = useAuth()
+  // La sesión nueva jamás reutiliza borradores del layout anterior.
+  return <SessionLayout key={JSON.stringify([email, token])} />
+}
+
+function SessionLayout() {
+  // Sólo memoria del layout autenticado: sobrevive a navegar, no a salir ni recargar.
+  const [mealDrafts] = useState<DraftStore>(() => new Map())
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem('nav-collapsed') === 'true'
   )
@@ -111,7 +121,7 @@ export default function AppLayout() {
         </nav>
 
         <main className="app-layout__main" tabIndex={-1}>
-          <Suspense fallback={<LoadingSkeleton label="Cargando…" />}><Outlet /></Suspense>
+          <Suspense fallback={<LoadingSkeleton label="Cargando…" />}><Outlet context={mealDrafts} /></Suspense>
         </main>
 
       </div>
