@@ -60,3 +60,16 @@ test('conserva contenido, accesibilidad, enlaces y no llama a la API', () => {
  expect(fetch).not.toHaveBeenCalled()
 })
 test('redirige a Hoy con sesión', () => { auth.token = 'sesión'; show(); expect(screen.getByText('Hoy autenticado')).toBeInTheDocument() })
+
+test('explica cómo agregar Miga al inicio antes de crear una cuenta', () => {
+ const { container } = show()
+ expect(screen.getByRole('link', { name: 'Cómo agregar Miga a tu inicio' })).toHaveAttribute('href', '#instalar')
+ const region = screen.getByRole('region', { name: 'Miga en tu pantalla de inicio.' })
+ expect(region).toHaveTextContent('iPhone · Safari')
+ expect(region).toHaveTextContent('Compartir')
+ expect(region).toHaveTextContent('Abrir como app web')
+ expect(region).toHaveTextContent('Android · Chrome')
+ expect(region).toHaveTextContent('Instalar y crear acceso directo')
+ expect(region.querySelectorAll('ol > li')).toHaveLength(8)
+ expect(container.querySelector('#instalar')).toBe(region)
+})

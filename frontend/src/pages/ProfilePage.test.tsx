@@ -198,3 +198,13 @@ test('abre el formulario de comentarios y vuelve al perfil', () => {
   expect(screen.queryByLabelText('Contanos un poco más')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Cerrar sesión' })).not.toBeDisabled()
 })
+
+test('mantiene las instrucciones de instalación disponibles sin mostrarlas por defecto', () => {
+  const { container } = renderProfile()
+  const disclosure = container.querySelector('details.perfil-install')!
+  expect(disclosure).not.toHaveAttribute('open')
+  expect(disclosure.querySelector('summary')).toHaveTextContent('Agregar Miga a tu inicio')
+  expect(disclosure).toHaveTextContent('iPhone · Safari')
+  expect(disclosure).toHaveTextContent('Android · Chrome')
+  expect(disclosure.querySelectorAll('ol > li')).toHaveLength(8)
+})

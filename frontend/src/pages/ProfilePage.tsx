@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/authTypes'
 import { useTheme, type Theme } from '../hooks/useTheme'
 import Brand from '../components/Brand'
+import InstallGuide from '../components/InstallGuide'
 import { useTitle } from '../hooks/useTitle'
 import { useAppUpdate } from '../hooks/useAppUpdate'
 import FeedbackPanel from './FeedbackPanel'
@@ -82,6 +83,15 @@ export default function ProfilePage() {
             Actualizar Miga
           </button>
         </section>}
+
+        <details className="perfil-card perfil-install">
+          <summary>
+            <span><strong>Agregar Miga a tu inicio</strong><br />
+              <span className="perfil-muted">Cómo hacerlo en iPhone o Android</span></span>
+            <span className="perfil-install-arrow" aria-hidden="true">›</span>
+          </summary>
+          <InstallGuide compact />
+        </details>
 
         <h2>Tus datos</h2>
         <ul className="perfil-card perfil-list">
