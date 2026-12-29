@@ -56,7 +56,7 @@ export default function LoginPage() {
       if (err instanceof Error && err.message === 'EMAIL_NOT_VERIFIED') {
         setNotVerified(true)
       } else {
-        setError(err instanceof Error ? err.message : 'Error desconocido.')
+        setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión. Intentá de nuevo.')
       }
     } finally {
       setLoading(false)

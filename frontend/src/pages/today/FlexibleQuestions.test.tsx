@@ -17,7 +17,7 @@ test.each([true, false])('guarda la respuesta flexible y actualiza los ítems (%
   const onSaved = vi.fn()
   const view = render(<FlexibleQuestions items={[item]} token="token" date="2026-11-11" onSaved={onSaved} />)
   expect(screen.getByText('¿Tu plan cuenta «jamón» como comida flexible?')).toBeInTheDocument()
-  expect(screen.getByText('Si elegís Sí, suma sus grupos y también cuenta como flexible.')).toBeVisible()
+  expect(screen.getByText('Si elegís Sí, suma sus grupos y cuenta como flexible.')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: flexible ? 'Sí' : 'No' }))
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(result))
   expect(answerFlexible).toHaveBeenLastCalledWith('token', '2026-11-11', 7, flexible)

@@ -68,7 +68,7 @@ export default function PlanImportSheet({ groups, replacing, busy, error, confli
     {children}
     <div className="plan-import">
       {guard.notice(onClose)}
-      {!(reviewing && valid) && <p>Elegí un PDF con texto seleccionable o copiá las porciones que te indicó tu nutricionista. El PDF y el texto se leen en tu dispositivo. Solo se guardan las comidas y porciones que confirmes.</p>}
+      {!(reviewing && valid) && <p>Elegí un PDF con texto seleccionable o pegá tu plan. Se lee en tu dispositivo. Solo se guardan las comidas y porciones que confirmes.</p>}
       <fieldset disabled={busy}>
         {!(reviewing && valid) && <>
         <label className="plan-import__file">Elegir PDF
@@ -81,7 +81,7 @@ export default function PlanImportSheet({ groups, replacing, busy, error, confli
         {pdfBusy && <div className="plan-import__reading"><p role="status">Leyendo PDF…</p><button type="button" className="plan-import__edit" onClick={cancelPdf}>Cancelar lectura</button></div>}
         {pdfError && <p role="alert">{pdfError}</p>}
         {source && <p className="plan-import__hint">Para elegir otro PDF, borrá primero el texto del editor.</p>}
-        {fromPdf && source && <p role="status">Compará el texto con el PDF. Pueden faltar indicaciones de imágenes o cambiar el orden de las líneas. Completá y corregí antes de revisar. No convertimos cantidades.</p>}
+        {fromPdf && source && <p role="status">Compará con el PDF: pueden faltar indicaciones de imágenes o cambiar de orden. Corregí el texto antes de revisar.</p>}
         <details><summary>Ver formato de ejemplo</summary>
           <p>Una comida por encabezado, una porción por línea. La hora después de | es opcional.</p>
           <pre>{'Comida: Desayuno | 08:00\n1 Lácteos\n0,5 Cereales\n\nComida: Almuerzo\n2 Proteínas\n1 Verduras'}</pre>
@@ -91,10 +91,10 @@ export default function PlanImportSheet({ groups, replacing, busy, error, confli
         </label>
         <p className="plan-import__hint">Usá los nombres de tus grupos: {groups.map(g => g.name).join(', ')}. No se convierten gramos ni alimentos a porciones. Hasta {MAX_IMPORT_LENGTH} caracteres.</p>
         </>}
-        {reviewing && parsed.errors.length > 0 && <div role="alert"><p>Revisá estas indicaciones en el texto antes de continuar.</p><ul>{parsed.errors.map((message, i) => <li key={i}>{message}</li>)}</ul></div>}
+        {reviewing && parsed.errors.length > 0 && <div role="alert"><p>Corregí estas líneas antes de continuar.</p><ul>{parsed.errors.map((message, i) => <li key={i}>{message}</li>)}</ul></div>}
         {reviewing && valid && <section aria-label="Vista previa del plan" className="plan-import__preview">
           <h3 tabIndex={-1} ref={reviewHeading}>Revisá las comidas antes de guardar</h3>
-          <p>Se aplicarán todos los días. Los grupos sin indicaciones quedan en cero. Si tu plan varía según el día, editá las comidas manualmente.</p>
+          <p>Las comidas se aplican todos los días. Los grupos sin indicaciones quedan en cero. Si varían por día, editalas manualmente.</p>
           {replacing && <p role="alert">Vas a reemplazar las comidas y horarios de tu plan actual. Tus grupos y equivalencias no se modifican.</p>}
           <ul>{parsed.meals.map((meal, i) => <li key={i}>
             <strong>{meal.name}{meal.time ? ` · ${meal.time}` : ''}</strong>

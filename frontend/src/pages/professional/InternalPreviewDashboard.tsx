@@ -47,7 +47,7 @@ export default function InternalPreviewDashboard({ data = defaultDemo() }: { dat
             <button type="button" key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}
         </nav>
         {tab === 'plan' ? <PlanView data={view.plan} /> : tab === 'summary' ? <SummaryView data={view.summary} /> : <MealRecordsView data={view.records} />}
-      </section> : <section className="pro-card pro-empty-detail" aria-label="Ficha del paciente"><h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona para consultar lo que comparte.</p></section>}
+      </section> : <section className="pro-card pro-empty-detail" aria-label="Ficha del paciente"><h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona.</p></section>}
     </div>
   </section>
 }

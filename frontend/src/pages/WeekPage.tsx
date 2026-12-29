@@ -330,11 +330,10 @@ function ExportDialog({ range, week, today, onExcel, onPdf, onClose }: {
       setFeedback('Seleccioná y copiá el texto del resumen manualmente.')
     }
   }
-  return <BottomSheet title="Exportar para tu nutri" onClose={onClose}>
+  return <BottomSheet title="Exportar semana" onClose={onClose}>
         {!preview && <>
         <p className="semana-dialog__texto">
-          La semana del {range}, con lo que escribiste en cada comida, cómo quedó y tus hábitos.
-          Se descarga en tu celular y lo mandás vos: Miga no lo comparte con nadie.
+          Semana del {range}. Excel y PDF incluyen anotaciones, resultados y hábitos. Vos elegís con quién compartirlos.
         </p>
         <button type="button" className="semana-dialog__principal" onClick={onExcel}>Descargar planilla de Excel</button>
         <button type="button" className="semana-dialog__secundario" onClick={onPdf}>Descargar PDF</button>
@@ -343,7 +342,7 @@ function ExportDialog({ range, week, today, onExcel, onPdf, onClose }: {
         </>}
         {preview && <section className="semana-dialog__resumen" aria-label="Vista previa del resumen">
           <h3 ref={previewHeading} tabIndex={-1}>Vista previa</h3>
-          <p className="semana-dialog__nota">Revisá qué vas a compartir. Vos elegís a quién se lo mandás.</p>
+          <p className="semana-dialog__nota">Revisá el resumen antes de compartirlo.</p>
           <label htmlFor="semana-resumen-compartir">Resumen para compartir</label>
           <textarea id="semana-resumen-compartir" readOnly value={summary} rows={7} />
           {canShare && <button type="button" className="semana-dialog__principal" disabled={sharing}
@@ -442,7 +441,7 @@ export default function WeekPage() {
         {week && !loading && (
           <>
             {week.habits.length === 0 && week.days.every(d => !d.hasData) && (
-              <p className="semana-vacia">Todavía no hay migas esta semana: lo que anotes en Hoy aparece acá.</p>
+              <p className="semana-vacia">Todavía no hay registros de esta semana. Anotá en Hoy.</p>
             )}
 
             {pastMeals.length > 0 && (

@@ -25,7 +25,6 @@ export function UnderstoodSheet({ open, onClose, headingRef, mealId, children, i
   const [saving, setSaving] = useState(false)
   const [banner, setBanner] = useState('')
   const [undo, setUndo] = useState<ResolveUndoDto | null>(null)
-  const [remembered, setRemembered] = useState(false)
   const [undoError, setUndoError] = useState(false)
   const returnId = useRef<number | null>(null)
   const buttons = useRef(new Map<number, HTMLButtonElement>())
@@ -48,7 +47,6 @@ export function UnderstoodSheet({ open, onClose, headingRef, mealId, children, i
       document.body.style.overflow = previous
       setBanner('')
       setUndo(null)
-      setRemembered(false)
       setUndoError(false)
     }
   }, [open])
@@ -62,9 +60,8 @@ export function UnderstoodSheet({ open, onClose, headingRef, mealId, children, i
       }}>
       {selected && <button type="button" className="nota-link" disabled={saving} aria-label="Volver a Así lo entendí" onClick={back}>Volver</button>}
         {selected ? <ResolveFoodStep key={selected.id} item={selected} token={token} date={date} groups={groups}
-          onBack={back} onSaving={setSaving} onResolved={(result, message, remember) => {
+          onBack={back} onSaving={setSaving} onResolved={(result, message) => {
             onPatched(result); setUndo(result.undo); setBanner(message); setUndoError(false)
-            if (remember) setRemembered(true)
             onSelect(null)
           }} /> : <>
           {banner && <div className="resolve-notice" role="status">{banner} {undo && <button type="button" disabled={saving} onClick={async () => {
@@ -74,16 +71,15 @@ export function UnderstoodSheet({ open, onClose, headingRef, mealId, children, i
             finally { setSaving(false) }
           }}>Deshacer</button>}</div>}
           {undoError && <p role="alert">No se pudo guardar. Probá de nuevo.</p>}
-          <p className="muted sm">Cada cosa que escribiste, cómo la conté y con qué regla. Si corregís algo, vale para esta comida. Con «Usar siempre» queda como regla tuya en Mi plan: el plan de tu nutri no cambia.</p>
+          <p className="muted sm">Corregí esta comida. «Usar siempre» guarda una equivalencia para próximas anotaciones, sin cambiar las porciones de tu plan.</p>
           {unknown.length > 0 && <ul className="lista nota-items">{unknown.map(item => <li key={item.id}>
             <i className="nota-item__dot" style={{ background: 'var(--muted)' }} aria-hidden="true" />
-            <span className="nota-item__contenido"><strong>{item.food}</strong><br /><span className="muted sm">Sin reconocer: no cuenta hasta que me digas qué es</span></span>
+            <span className="nota-item__contenido"><strong>{item.food}</strong><br /><span className="muted sm">Sin reconocer: no suma porciones</span></span>
             <button type="button" className="nota-mini" disabled={saving} ref={element => { if (element) buttons.current.set(item.id, element); else buttons.current.delete(item.id) }}
               aria-label={`Decime qué es «${item.originalText || item.food}»`} onClick={() => { returnId.current = item.id; onSelect(item) }}>Decime qué es</button>
           </li>)}</ul>}
           {children}
-          <Link className="regla-dialog__link" to="/mi-plan" state={{ tab: 'rules' }}>Ver todas las reglas en Mi plan</Link>
-          {remembered && <p>Lo que resolviste queda en Mi plan → Tus alimentos. El plan de tu nutri no cambia.</p>}
+          <Link className="regla-dialog__link" to="/mi-plan" state={{ tab: 'rules' }}>Tus alimentos en Mi plan</Link>
         </>}
     </div>
   </BottomSheet></Activity>

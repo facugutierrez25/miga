@@ -93,7 +93,7 @@ function Step1({ onNext, onSkip, onImport }: { onNext: () => void; onSkip: () =>
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>Vamos a cargar tu plan juntos</h1>
         <p className="ob-step__example">
-          En tres pasos vamos a preparar tus comidas. Si tenés un plan de tu nutricionista, tenelo a mano.
+          Si tenés un plan, tenelo a mano.
         </p>
       </div>
       <div className="ob-step__actions">
@@ -114,7 +114,7 @@ function Step2({
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>¿Cuántas comidas tiene tu plan?</h1>
         <p className="ob-step__example">
-          Contá las comidas que figuran en tu plan, incluidas las colaciones. Si tenés más de 7, después podés agregarlas en Mi plan.
+          Incluí las colaciones. Si son más de 7, agregá el resto en Mi plan.
         </p>
         <div className="ob-stepper">
           <button
@@ -155,7 +155,7 @@ function Step3({
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>¿Cómo se llaman tus comidas?</h1>
         <p className="ob-step__example">
-          Usá los nombres que reconocés para tus comidas. La hora es opcional.
+          Poneles nombres que reconozcas. La hora es opcional.
         </p>
         <div className="ob-meals">
           {meals.map((m, i) => (
@@ -195,9 +195,9 @@ function Step4({ meals, onNext, onBack }: { meals: MealDraft[]; onNext: () => vo
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>Ahora cargá las porciones</h1>
         <p className="ob-step__example">
-          En Mi plan, tocá cada comida y anotá las porciones de cada grupo tal como figuran en tu plan.
+          Tocá cada comida y cargá sus porciones tal como figuran en tu plan.
           <br /><br />
-          Por ejemplo, si tu plan dice 2 porciones de proteínas en el almuerzo, cargá 2 en ese grupo. Si tenés indicaciones de tu nutricionista, usá sus equivalencias.
+          Ejemplo: 2 porciones de proteínas en el almuerzo → 2 en Proteínas. Si tenés equivalencias de tu nutricionista, usalas.
         </p>
         <ul className="ob-meal-preview">
           {meals.map((m, i) => (

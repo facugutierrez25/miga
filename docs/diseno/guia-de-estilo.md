@@ -13,6 +13,7 @@ amarillo del punto de la i para marcar dónde estás. Funciona en modo claro y o
 6. **Una sola acción principal por pantalla**, en negro (claro) o crema (oscuro). El resto, botones secundarios.
 7. **Pensado para el celular:** zonas táctiles de 44 px como mínimo y navegación inferior.
 8. **Tono:** voseo uruguayo, directo, como un amigo ordenado. Nada de jerga técnica, eslóganes ni frases motivacionales.
+9. **Texto que aporta.** No repetir títulos, botones, resultados ni explicaciones ya visibles. Mostrar qué cambia y qué hacer, en el momento de decidir. Mover ayuda adicional a un detalle sólo si no oculta efectos, errores, datos compartidos ni confirmaciones. Hablarle a personas con o sin nutricionista; usar «paciente» únicamente en la interfaz profesional. La demo usa la misma terminología.
 
 ## Concepto: migas y tira del día
 

@@ -41,7 +41,7 @@ export default function CatalogAdjustButton({ name, ruleText, disabled, onConfir
     </div> : <div className="rules-adjust__confirm" role="group" aria-label={`Confirmar incorporación de ${name}`}>
       <p><strong>¿Agregar {name} a tu plan?</strong></p>
       <p className="rules-secondary">{readableRule(ruleText)}</p>
-      <p>Se copiará esta equivalencia a tus alimentos. Después podrás editarla. Si cancelás ahora, no se guarda nada.</p>
+      <p>Se copiará a tus alimentos para que la edites. Cancelar no guarda nada.</p>
       <div className="rules-row">
         <button className="rules-confirm" type="button" disabled={disabled || saving} onClick={event => void add(event.currentTarget)}>{saving ? 'Agregando…' : 'Agregar y editar'}</button>
         <button type="button" autoFocus disabled={saving} onClick={cancel}>Cancelar</button>
