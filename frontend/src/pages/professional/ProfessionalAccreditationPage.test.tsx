@@ -56,6 +56,7 @@ beforeEach(() => {
     if (!available) return reply({},404)
     if(url.pathname===root && init?.method==='GET') return reply(status)
     if(url.pathname===root && init?.method==='POST') {status=own('PENDING');return reply(status)}
+    if(url.pathname==='/api/v1/professional/demo') return status.status==='ADMIN'?reply({revision:0,data:null}):reply({},404)
     if(url.pathname==='/api/v1/professional/admin/overview') return status.status==='ADMIN'?reply(overview):reply({},404)
     if(url.pathname===root+'/admin/beta/list') return reply({invitations:[{id:91,status:'OPEN',createdAt:'2026-12-27T12:00:00Z',expiresAt:'2027-01-03T12:00:00Z'}],nextCursor:null,admissionEnabled:true})
     if(url.pathname===root+'/admin/beta/issue') return reply({id:91,token:INVITE,expiresAt:'2027-01-03T12:00:00Z'})
@@ -176,4 +177,14 @@ test('overview is the admin default, shows disabled usage and suppresses small c
   expect(screen.queryByText('Profesional Ficticio')).not.toBeInTheDocument()
   act(()=>window.dispatchEvent(new Event('blur')))
   expect(screen.queryByText('Cuentas totales')).not.toBeInTheDocument()
+})
+
+test('administración puede abrir el editor de la demo sin consultar registros clínicos',async()=>{
+  status=own('ADMIN')
+  render(route())
+  fireEvent.click(await screen.findByRole('button',{name:'Demo'}))
+  expect(await screen.findByRole('heading',{name:'Configurar demo'})).toBeVisible()
+  expect(screen.getByLabelText('Nombre',{exact:true})).toHaveValue('Sofía Martínez')
+  expect(fetchMock.mock.calls.some(([url])=>String(url).endsWith('/api/v1/professional/demo'))).toBe(true)
+  expect(fetchMock.mock.calls.some(([url])=>String(url).includes('/professional/patients'))).toBe(false)
 })

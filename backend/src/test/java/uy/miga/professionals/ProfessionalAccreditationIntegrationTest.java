@@ -118,6 +118,52 @@ class ProfessionalAccreditationIntegrationTest {
         }
     }
 
+    @Test void demoWorkspaceOnlyInternalAccountOrEffectiveAdminCanReadAndEdit() throws Exception {
+        String path="/api/v1/professional/demo";
+        long id=999999999L;
+        String email="internal-preview@example.test";
+        jdbc.update("insert into users(id,email,password_hash,role,email_verified) overriding system value values (?,?,?,'PATIENT',true)",
+            id,email,encoder.encode(PASSWORD));
+        try {
+            String response=mvc.perform(post("/api/v1/users/login").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email",email,"password",PASSWORD))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            var internal=new Account(id,email,json.readTree(response).path("token").asText());
+            var person=account("PATIENT");
+            var operator=account("PATIENT");
+            jdbc.update("insert into professional_admin_capabilities(user_id) values (?)",operator.id());
+            long revision=jdbc.queryForObject("select revision from professional_demo_workspace where id=1",Long.class);
+            var payload=Map.of("people",java.util.List.of(Map.of("name","Persona Ficticia",
+                "meals",java.util.List.of(Map.of("name","Desayuno","time","08:00","portions",java.util.List.of(Map.of("group","Frutas","portions",1)))),
+                "records",java.util.List.of(Map.of("dayAgo",0,"mealIndex",0,"note","Ejemplo","items",java.util.List.of(Map.of("food","Manzana","quantity",1,"unit","u","group","Frutas","portions",1)))))),
+                "metrics",Map.of("accounts",20,"verified",15,"professionals",2,"linked",5,"weekly",java.util.List.of(1,2,3,4)));
+            String body=json.writeValueAsString(Map.of("revision",revision,"data",payload));
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            getAs(person,path).andExpect(status().isNotFound());
+            mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION,"Bearer "+person.jwt()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+            getAs(internal,path).andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CACHE_CONTROL,containsString("no-store")));
+            getAs(operator,path).andExpect(status().isOk());
+            mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION,"Bearer "+internal.jwt()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(revision+1));
+            getAs(operator,path).andExpect(jsonPath("$.data.people[0].name").value("Persona Ficticia"));
+            mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION,"Bearer "+operator.jwt()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict());
+            mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION,"Bearer "+operator.jwt()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("revision",revision+1,"data",Map.of("people",java.util.List.of(),"metrics",payload.get("metrics"))))))
+                .andExpect(status().isBadRequest());
+            assertThat(jdbc.queryForObject("select revision from professional_demo_workspace where id=1",Long.class)).isEqualTo(revision+1);
+            getAs(internal,"/api/v1/professional/admin/overview").andExpect(status().isNotFound());
+            getAs(internal,"/api/v1/professional/patients").andExpect(status().isNotFound());
+            assertThat(role(internal)).isEqualTo("PATIENT");
+            jdbc.update("update users set email_verified=false where id=?",id);
+            getAs(internal,path).andExpect(status().is4xxClientError());
+        } finally {
+            jdbc.update("update professional_demo_workspace set revision=0,payload=null where id=1");
+            jdbc.update("delete from users where id=?",id);
+        }
+    }
+
     @Test void closedAdmissionRequiresValidEmailBoundLinkAndDelegatedAdminRemainsFree() throws Exception {
         Account applicant=account("PATIENT"), wrong=account("PATIENT"), operator=account("PATIENT");
         Map<String,Object> data=Map.of("legalName","Nombre Acreditado","registrationNumber","TEST"+applicant.id());
