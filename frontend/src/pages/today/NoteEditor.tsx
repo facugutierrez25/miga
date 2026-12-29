@@ -14,6 +14,7 @@ interface Props {
   loadingSuggestions: boolean
   suggestions: string[]
   hasNote: boolean
+  hasDraft: boolean
   saving: boolean
   conflict: boolean
   handleSave: (value?: string) => Promise<void>
@@ -26,7 +27,7 @@ interface Props {
 }
 
 export function NoteEditor({ onCancelEdit, meal, textareaId, textareaRef, text, editDraft, error, loadingSuggestions,
-  suggestions, hasNote, saving, conflict, handleSave, deleteRef, onConfirmDelete, onCancelDelete,
+  suggestions, hasNote, hasDraft, saving, conflict, handleSave, deleteRef, onConfirmDelete, onCancelDelete,
   confirming, confirmRef, handleDelete }: Props) {
   const length = text.trim().length
   const tooLong = length > MAX_NOTE_LENGTH
@@ -59,7 +60,7 @@ export function NoteEditor({ onCancelEdit, meal, textareaId, textareaRef, text, 
     {!loadingSuggestions && suggestions.length > 0 && !hasNote && !text.trim() && (
       <section className="nota-sugerencias" aria-labelledby={`sugerencias-${meal.id}`}>
         <h3 id={`sugerencias-${meal.id}`} className="nota-sugerencias__titulo">Lo de siempre</h3>
-        <p className="nota-sugerencias__ayuda">Anotá en un toque o ajustá antes de guardar.</p>
+        <p className="nota-sugerencias__ayuda">Guardá directo o ajustá primero.</p>
         {suggestions.map((s, i) => (
           <div className="nota-sugerencia__fila" key={i}>
           <button
@@ -93,6 +94,7 @@ export function NoteEditor({ onCancelEdit, meal, textareaId, textareaRef, text, 
       <DictationButton iconOnly disabled={saving} onTranscript={transcript => {
         editDraft(current => current.trim() ? `${current.trimEnd()} ${transcript}` : transcript)
       }} />
+      {!hasNote && hasDraft && <button type="button" className="nota-btn-cancelar" disabled={saving} onClick={onCancelEdit}>Descartar borrador</button>}
       {hasNote && !confirming && <>
         <button type="button" className="nota-btn-cancelar" disabled={saving} onClick={onCancelEdit}>Cancelar</button>
         <button type="button" className="nota-btn-cancelar" ref={deleteRef} disabled={saving} onClick={onConfirmDelete}>Borrar lo anotado</button>

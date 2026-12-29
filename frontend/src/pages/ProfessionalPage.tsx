@@ -111,7 +111,7 @@ export function SummaryView({ data }: { data: SummaryDay[] }) {
     <div className="pro-summary-overview">
       <div>
         <h3>Registros del período</h3>
-        <p className="pro-muted">Porciones y meta de cada día.</p>
+        <p className="pro-muted">Porciones por día.</p>
       </div>
       <div className="pro-coverage">
         <span className="pro-coverage-number">{registered}<small>/{data.length}</small></span>
@@ -146,14 +146,14 @@ export function SummaryView({ data }: { data: SummaryDay[] }) {
         </li>
       })}
     </ul>
-    <p className="pro-summary-note">La barra muestra cantidades, no una evaluación del plan. Sin registro no significa cero.</p>
+    <p className="pro-summary-note">Las barras muestran cantidades, no cumplimiento. Sin registro no significa cero.</p>
   </div>
 }
 
 export function MealRecordsView({ data }: { data: MealRecord[] }) {
   if (!data.length) return emptyState()
   return <div className="pro-section">
-    <div className="pro-section-intro"><h3>Anotaciones de comidas</h3><p className="pro-muted">Texto original y alimentos confirmados en el registro.</p></div>
+    <div className="pro-section-intro"><h3>Anotaciones de comidas</h3><p className="pro-muted">Texto original y alimentos confirmados.</p></div>
     {data.map((record, index) => <article className="pro-item" key={index}>
       <p className="pro-muted">{dateLabel(record.date)}</p>
       <h3>{record.meal}</h3>
@@ -394,7 +394,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
         </section>
         {selected ? <PatientDetail key={selected.consentId} token={token} initial={selected} denied={denied} />
           : <section className="pro-card pro-empty-detail" aria-label="Ficha del paciente">
-              <h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona para consultar lo que comparte.</p>
+              <h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona.</p>
             </section>}
       </div></>}
   </section>

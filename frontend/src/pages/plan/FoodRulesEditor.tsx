@@ -75,7 +75,7 @@ export default function FoodRulesEditor(props: EditorProps) {
         />
       )}
       <h3>En tu plan</h3>
-      {plan.alimentos.length === 0 && <p>Todavía no tenés alimentos en tu plan. Acá podés indicar sus porciones y equivalencias. Usá Agregar alimento o buscá uno en el catálogo para ajustarlo.</p>}
+      {plan.alimentos.length === 0 && <p>Todavía no tenés alimentos. Agregá uno o ajustá uno del catálogo.</p>}
       {plan.alimentos.length > 0 && matchingFoods.length === 0 && (
         <p className="rules-secondary" role="status">No encontré alimentos de tu plan con esa búsqueda.</p>
       )}

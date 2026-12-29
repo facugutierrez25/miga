@@ -32,7 +32,7 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
     setError(false)
     try {
       const result = await resolveItem(token, date, item.id, { ...request, remember })
-      onResolved(result, `Listo: «${item.originalText || item.food}» ahora cuenta como ${name}.${remember ? ' Lo voy a reconocer la próxima vez.' : ''}`, remember)
+      onResolved(result, `Listo: «${item.originalText || item.food}» cuenta como ${name}.${remember ? ' Guardado para próximas comidas.' : ''}`, remember)
     } catch { setError(true) }
     finally { setSaving(false); onSaving(false) }
   }
@@ -42,9 +42,9 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
       <label>Buscar algo parecido<input value={query} onChange={event => setQuery(event.target.value)} /></label>
       <div className="resolve-scope">
         <label className="resolve-remember"><input type="checkbox" checked={remember} aria-describedby={rememberHintId}
-          onChange={event => setRemember(event.target.checked)} />Reconocerlo siempre que lo escriba</label>
+          onChange={event => setRemember(event.target.checked)} />Usar siempre</label>
         <p id={rememberHintId} className="muted sm" aria-live="polite">
-          {remember ? 'También se aplicará a futuras comidas.' : 'Solo se aplicará a esta comida.'}
+          {remember ? 'Se guarda en Tus alimentos.' : 'Solo esta comida.'}
         </p>
       </div>
       {query.trim().length < 2 && <p>Escribí al menos 2 caracteres para buscar en el catálogo.</p>}
@@ -71,7 +71,7 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
       </div>}
       <button type="button" onClick={() => void save({ kind: 'FLEXIBLE' }, 'comida flexible')}>Comida flexible</button>
       <button type="button" onClick={() => void save({ kind: 'NOT_COUNTED' }, 'algo que no cuenta para el plan')}>No cuenta</button>
-      <button type="button" className="nota-link" onClick={onBack}>Dejarlo así para mi nutri</button>
+      <button type="button" className="nota-link" onClick={onBack}>Dejar sin reconocer</button>
     </fieldset>
     {error && <p role="alert">No se pudo guardar. Probá de nuevo.</p>}
   </div>

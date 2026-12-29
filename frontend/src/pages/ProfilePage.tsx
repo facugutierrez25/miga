@@ -1,11 +1,12 @@
 import Segmented from '../components/Segmented'
-import { lazy, Suspense, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react'
 import { deleteMe } from '../api/users'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/authTypes'
 import { useTheme, type Theme } from '../hooks/useTheme'
 import Brand from '../components/Brand'
-import InstallGuide from '../components/InstallGuide'
+import InstallGuide, { type InstallPlatform } from '../components/InstallGuide'
+import BottomSheet from '../components/BottomSheet'
 import { useTitle } from '../hooks/useTitle'
 import { useAppUpdate } from '../hooks/useAppUpdate'
 import FeedbackPanel from './FeedbackPanel'
@@ -33,7 +34,17 @@ export default function ProfilePage() {
   const navigate = useNavigate()
   const updateAvailable = useAppUpdate()
 
+  const [installOpen, setInstallOpen] = useState(false)
+  const [installPlatform, setInstallPlatform] = useState<InstallPlatform>('ios')
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [feedbackMounted, setFeedbackMounted] = useState(false)
+  const [feedbackSending, setFeedbackSending] = useState(false)
+  const feedbackToggleRef = useRef<HTMLButtonElement>(null)
+  function closeFeedback() {
+    setFeedbackOpen(false)
+    setFeedbackMounted(false)
+    feedbackToggleRef.current?.focus()
+  }
   const [deletionOpen, setDeletionOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [deleting, setDeleting] = useState(false)
@@ -84,20 +95,26 @@ export default function ProfilePage() {
           </button>
         </section>}
 
-        <details className="perfil-card perfil-install">
-          <summary>
+        <section className="perfil-card">
+          <button type="button" className="perfil-feedback-toggle" aria-haspopup="dialog" aria-expanded={installOpen}
+            disabled={deletionOpen || deleting || feedbackSending}
+            onClick={event => { event.currentTarget.focus(); setInstallPlatform(/Android/i.test(navigator.userAgent) ? 'android' : 'ios'); setInstallOpen(true) }}>
             <span><strong>Agregar Miga a tu inicio</strong><br />
-              <span className="perfil-muted">Cómo hacerlo en iPhone o Android</span></span>
-            <span className="perfil-install-arrow" aria-hidden="true">›</span>
-          </summary>
-          <InstallGuide compact />
-        </details>
+              <span className="perfil-muted">iPhone y Android</span></span>
+            <span className="perfil-arrow" aria-hidden="true">›</span>
+          </button>
+        </section>
+        {installOpen && <BottomSheet title="Agregar Miga a tu inicio" onClose={() => setInstallOpen(false)}>
+          <Segmented label="Dispositivo" value={installPlatform} onChange={setInstallPlatform}
+            options={[{ value: 'ios', label: 'iPhone' }, { value: 'android', label: 'Android' }]} />
+          <InstallGuide compact platform={installPlatform} showBrowserHint={false} />
+        </BottomSheet>}
 
         <h2>Tus datos</h2>
         <ul className="perfil-card perfil-list">
           <li><Link to="/semana?exportar=1">
-            <span><strong>Exportar para tu nutri</strong><br />
-              <span className="perfil-muted">Se hace por semana, desde Semana</span></span>
+            <span><strong>Exportar mi semana</strong><br />
+              <span className="perfil-muted">Excel, PDF o resumen</span></span>
             <span className="perfil-arrow" aria-hidden="true">›</span>
           </Link></li>
           <li><Link to="/privacidad"><strong>Privacidad</strong>
@@ -110,13 +127,15 @@ export default function ProfilePage() {
         {ProfessionalLinksPanel && token && <Suspense fallback={null}><ProfessionalLinksPanel key={token} token={token} /></Suspense>}
 
         {token && <section className="perfil-card" aria-label="Ayudanos a mejorar">
-          <button type="button" className="perfil-feedback-toggle" aria-expanded={feedbackOpen}
-            onClick={() => setFeedbackOpen(open => !open)} disabled={feedbackOpen || deletionOpen || deleting}>
+          <button type="button" ref={feedbackToggleRef} className="perfil-feedback-toggle" aria-expanded={feedbackOpen} aria-controls="perfil-feedback-panel"
+            onClick={() => { if (!feedbackOpen) setFeedbackMounted(true); setFeedbackOpen(open => !open) }} disabled={feedbackSending || deletionOpen || deleting}>
             <span><strong>Ayudanos a mejorar Miga</strong><br />
               <span className="perfil-muted">Reportá un problema o sugerí una mejora</span></span>
             <span className="perfil-arrow" aria-hidden="true">›</span>
           </button>
-          {feedbackOpen && <FeedbackPanel token={token} onClose={() => setFeedbackOpen(false)} />}
+          <div id="perfil-feedback-panel" hidden={!feedbackOpen}>
+            {feedbackMounted && <FeedbackPanel key={token} token={token} onClose={closeFeedback} onSendingChange={setFeedbackSending} />}
+          </div>
         </section>}
 
         <button disabled={deleting || feedbackOpen} className="btn-cerrar-sesion" onClick={logOut}>

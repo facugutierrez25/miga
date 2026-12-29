@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { DemoPerson } from '../../api/professionalDemo'
 import { DEMO_GROUPS } from '../../api/professionalDemo'
@@ -34,6 +34,7 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
   const [weekView,setWeekView]=useState<'day'|'sheet'>('day')
   const [open,setOpen]=useState(false)
   const [drafts,setDrafts]=useState<Record<string,string>>({})
+  const noteRef=useRef<HTMLTextAreaElement>(null)
   const draftKey=`${dayAgo}-${mealIndex}`
   const draft=drafts[draftKey]??null
   function setDraft(text:string|null){
@@ -88,7 +89,7 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
               {DEMO_GROUPS.map(g=>{const delta=Math.round(10*((activeRecord.items.filter(i=>i.group===g).reduce((s,i)=>s+(i.portions??0),0))-(active.portions.find(p=>p.group===g)?.portions??0)))/10
                 return delta!==0&&activeRecord.items.length>0?<li key={g}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(g)].token})`}}/>{delta<0?'Faltó':'De más:'} {Math.abs(delta)} {Math.abs(delta)===1?'porción':'porciones'} de {g}</li>:null})}
               </ul><div className="fila-links"><button type="button" className="nota-link" onClick={()=>setDraft(activeRecord.noteText??'')}>Editar</button><button type="button" className="nota-link" onClick={()=>setOpen(true)}>Así lo entendí</button></div>
-            </>:<><label htmlFor="demo-note" className="nota-label">¿Qué comiste?</label><textarea id="demo-note" className="nota-textarea" maxLength={400} rows={3} disabled={busy} value={draft??''} onChange={e=>setDraft(e.target.value)} placeholder="Anotá lo que comiste…"/>
+            </>:<><label htmlFor="demo-note" className="nota-label">¿Qué comiste?</label><textarea ref={noteRef} id="demo-note" className="nota-textarea" maxLength={400} rows={3} disabled={busy} value={draft??''} onChange={e=>setDraft(e.target.value)} placeholder="Anotá lo que comiste…"/>
               <div className="nota-acciones"><button type="button" className="nota-btn-guardar" disabled={busy||!draft?.trim()} onClick={async()=>{
                 if(!draft?.trim())return
                 const existing=person.records.find(r=>r.dayAgo===dayAgo&&r.mealIndex===mealIndex)
@@ -97,8 +98,8 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
                 const items=existing?.note===note?existing.items:[]
                 const saved=await save({...person,records:[...person.records.filter(r=>r!==existing),{dayAgo,mealIndex,note,items}]})
                 if(saved)setDraft(null)
-              }}>Guardar</button>{activeRecord&&<button type="button" className="nota-btn-recargar" onClick={()=>setDraft(null)}>Cancelar</button>}</div>
-              <p className="accreditation-muted">La demo no interpreta automáticamente. Si cambiás el texto, revisá los alimentos en el editor.</p></>}
+              }}>Guardar</button>{draft!==null&&<button type="button" className="nota-btn-cancelar" disabled={busy} onClick={()=>{setDraft(null);if(!activeRecord)noteRef.current?.focus()}}>{activeRecord?'Cancelar':'Descartar borrador'}</button>}</div>
+              <p className="accreditation-muted">La demo no interpreta el texto. Ajustá los alimentos en el editor.</p></>}
           </div>
         </section>
       </div>

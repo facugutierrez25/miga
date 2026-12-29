@@ -130,7 +130,7 @@ test('los accesos abren Semana con exportación y la página de privacidad', () 
     <Route path="/semana" element={<p>Semana con exportación</p>} />
     <Route path="/privacidad" element={<p>Página de privacidad</p>} />
   </Routes></MemoryRouter>)
-  expect(screen.getByRole('link', { name: /Exportar para tu nutri/ })).toHaveAttribute('href', '/semana?exportar=1')
+  expect(screen.getByRole('link', { name: /Exportar mi semana/ })).toHaveAttribute('href', '/semana?exportar=1')
   fireEvent.click(screen.getByRole('link', { name: 'Privacidad' }))
   expect(screen.getByText('Página de privacidad')).toBeInTheDocument()
 })
@@ -155,7 +155,7 @@ test('el acceso a exportar navega a Semana', () => {
     <Route path="/perfil" element={<ProfilePage />} />
     <Route path="/semana" element={<p>Semana</p>} />
   </Routes></MemoryRouter>)
-  fireEvent.click(screen.getByRole('link', { name: /Exportar para tu nutri/ }))
+  fireEvent.click(screen.getByRole('link', { name: /Exportar mi semana/ }))
   expect(screen.getByText('Semana')).toBeInTheDocument()
 })
 
@@ -199,12 +199,37 @@ test('abre el formulario de comentarios y vuelve al perfil', () => {
   expect(screen.getByRole('button', { name: 'Cerrar sesión' })).not.toBeDisabled()
 })
 
-test('mantiene las instrucciones de instalación disponibles sin mostrarlas por defecto', () => {
-  const { container } = renderProfile()
-  const disclosure = container.querySelector('details.perfil-install')!
-  expect(disclosure).not.toHaveAttribute('open')
-  expect(disclosure.querySelector('summary')).toHaveTextContent('Agregar Miga a tu inicio')
-  expect(disclosure).toHaveTextContent('iPhone · Safari')
-  expect(disclosure).toHaveTextContent('Android · Chrome')
-  expect(disclosure.querySelectorAll('ol > li')).toHaveLength(8)
+test('abre la guía en una hoja con un dispositivo a la vez y sin la aclaración de Instagram', () => {
+  renderProfile()
+  const trigger = screen.getByRole('button', { name: /Agregar Miga a tu inicio/ })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  fireEvent.click(trigger)
+  const dialog = screen.getByRole('dialog', { name: 'Agregar Miga a tu inicio' })
+  expect(dialog).toHaveTextContent('iPhone · Safari')
+  expect(dialog).not.toHaveTextContent('Android · Chrome')
+  expect(dialog.querySelectorAll('ol > li')).toHaveLength(4)
+  fireEvent.click(screen.getByRole('radio', { name: 'Android' }))
+  expect(dialog).toHaveTextContent('Android · Chrome')
+  expect(dialog).not.toHaveTextContent('iPhone · Safari')
+  expect(dialog).not.toHaveTextContent('Instagram')
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('plegar el formulario desde su tarjeta conserva lo escrito; Cancelar lo descarta', () => {
+  renderProfile()
+  const toggle = screen.getByRole('button', { name: /Ayudanos a mejorar Miga/ })
+  fireEvent.click(toggle)
+  fireEvent.change(screen.getByLabelText('Contanos un poco más'), { target: { value: 'Una idea' } })
+  fireEvent.click(screen.getByRole('radio', { name: 'Sugerir una mejora' }))
+  fireEvent.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('textbox', { name: 'Contanos un poco más' })).not.toBeInTheDocument()
+  fireEvent.click(toggle)
+  expect(screen.getByLabelText('Contanos un poco más')).toHaveValue('Una idea')
+  expect(screen.getByRole('radio', { name: 'Sugerir una mejora' })).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(toggle).toHaveFocus()
+  fireEvent.click(toggle)
+  expect(screen.getByLabelText('Contanos un poco más')).toHaveValue('')
 })
