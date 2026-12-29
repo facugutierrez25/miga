@@ -13,7 +13,7 @@ try {
   const app = template.replace(/<link rel="canonical"[^>]*>/g, '').replace(/<meta name="description"[^>]*>/g, '').replace('</head>', '<meta name="robots" content="noindex" /></head>')
   await writeFile('dist/app.html', app)
   const content = render()
-  if (!content.includes('Anotá lo que comiste.')) throw new Error('No se generó el contenido de la portada')
+  if (!content.includes('Seguí tu plan sin complicarte') || !content.includes('Miga Profesional')) throw new Error('No se generó el contenido de la portada')
   await writeFile('dist/index.html', template.replace('<div id="root"></div>', `<div id="root">${content}</div>`))
 } finally {
   await rm(temporary, { recursive: true, force: true })

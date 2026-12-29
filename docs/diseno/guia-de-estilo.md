@@ -139,7 +139,7 @@ Solo se mueve lo que cambió por algo que hiciste. Anotar nunca espera a una ani
 
 | Pantalla | Puntos clave |
 | --- | --- |
-| **Landing** | Inicio con demo de tres comidas, tres pasos, tarjeta semanal y exportación para la nutri, hábitos interactivos, límites, origen y cierre. Usa las piezas de la app, con claro y oscuro; [prototipo v3.1](landing-v3.1.html). |
+| **Landing** | Inicio centrado en las personas, con demo de tres comidas, tres pasos (incluida la importación), tarjeta semanal, exportación, hábitos, beta profesional por invitación, privacidad, origen y cierre. Usa las piezas de la app, con claro y oscuro; [prototipo v3.1](landing-v3.1.html). |
 | **Hoy** | Saludo con punto amarillo, tira del día con banda y punto «Sigue», resumen por grupo desplegable y panel de la comida elegida. «Te toca» antes de anotar; texto y diferencias en palabras después. Una hoja «Así lo entendí». Hábitos con migas y «+». |
 | **Semana** | Exportar, resumen «N de M comidas como el plan», selector Tarjeta / Planilla, sellos de comidas y hábitos con franja del día elegido. El detalle abre esa fecha en Hoy. Metas semanales con hábitos automáticos. |
 | **Exportar** | Excel y PDF por impresión del navegador; la persona descarga y comparte el archivo. |
@@ -176,3 +176,7 @@ Los tokens viven en `frontend/src/index.css`. Las fuentes se cargan en `frontend
 ```html
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
 ```
+
+## Paridad de demostraciones
+
+Al cambiar una pantalla o flujo de Miga Gratis, Profesional o Administración, revisar la vista correspondiente en el entorno de demostración y los ejemplos públicos de la landing. Reutilizar componentes y estilos compartidos cuando sea posible. Actualizar las interacciones y ejemplos ficticios que queden desfasados, sin acceso a datos reales ni permisos adicionales. Antes de publicar, probar el flujo real y el de demo con datos sintéticos en móvil y escritorio, en ambos temas.
