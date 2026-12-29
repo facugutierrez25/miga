@@ -121,6 +121,8 @@
   line-height: 44px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  font-kerning: normal;
 }
 
 .semana-resumen__num small {
@@ -212,6 +214,8 @@
   font-size: 17px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  font-kerning: normal;
 }
 
 /* El amarillo del logo marca el día de hoy */

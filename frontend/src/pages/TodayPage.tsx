@@ -234,7 +234,7 @@ function TodayContent() {
           <div className="hoy-sin-plan">
             <p className="hoy-sin-plan__titulo">Todavía no tenés un plan</p>
             <p className="hoy-sin-plan__texto">
-              Cargá el plan que te dio tu nutricionista y organizá tu día.
+              Organizá tus comidas y porciones. Podés cargar un plan o armarlo vos.
             </p>
             <Link to="/onboarding" className="btn-cargar-plan">Cargar mi plan</Link>
             <Link to="/mi-plan" className="btn-cargar-plan-manual">Cargar yo solo</Link>

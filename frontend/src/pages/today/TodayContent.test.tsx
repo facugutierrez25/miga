@@ -23,6 +23,8 @@ test('muestra link a mi plan cuando no hay plan cargado', async () => {
   renderToday()
   await waitFor(() => expect(screen.getByText('Cargar mi plan')).toBeInTheDocument())
   expect(screen.getByRole('link', { name: 'Cargar mi plan' })).toHaveAttribute('href', '/onboarding')
+  expect(screen.getByText(/Podés cargar un plan o armarlo vos/)).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Cargar yo solo' })).toHaveAttribute('href', '/mi-plan')
 })
 
 test('muestra la tira en el orden del plan y abre la primera sin horarios', async () => {

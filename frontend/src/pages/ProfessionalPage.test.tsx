@@ -84,6 +84,8 @@ test('only fetches a permitted tab and displays original notes, then changes pat
   fireEvent.click(await screen.findByRole('button', {name:'Sofía'}))
   expect(await screen.findByText(record.noteText)).toBeInTheDocument()
   expect(screen.getByText('Manzana corregida')).toBeInTheDocument()
+  expect(screen.getByText(/2 porciones/)).toBeInTheDocument()
+  expect(screen.queryByText(/porciónes/)).not.toBeInTheDocument()
   expect(screen.getByText('Definido por el paciente')).toBeInTheDocument()
   expect(screen.queryByRole('button', {name:'Resumen'})).not.toBeInTheDocument()
   expect(screen.queryByRole('button', {name:'Plan vigente'})).not.toBeInTheDocument()

@@ -42,7 +42,7 @@ function amount(value: number) {
 }
 
 function portions(value: number) {
-  return `${amount(value)} porción${value === 1 ? '' : 'es'}`
+  return `${amount(value)} ${value === 1 ? 'porción' : 'porciones'}`
 }
 
 function dayShort(day: string) {
