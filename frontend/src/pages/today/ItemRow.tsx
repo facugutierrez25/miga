@@ -114,7 +114,7 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
           {item.uncertain && <> <span className="understood-tag tag">cantidad estimada</span></>}
           <p className="nota-item__regla">
             {item.portions !== null && <>{fmt(item.portions)} {item.portions === 1 ? 'porción' : 'porciones'}{label && ` de ${label}`} · </>}
-            {item.appliedRule ? readableRule(item.appliedRule) : 'Sin regla: queda anotado para tu nutri.'}
+            {item.appliedRule ? readableRule(item.appliedRule) : 'Sin regla registrada.'}
           </p>
         </div>
       {editing && !splitting && (

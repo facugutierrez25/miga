@@ -99,7 +99,7 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
                 const saved=await save({...person,records:[...person.records.filter(r=>r!==existing),{dayAgo,mealIndex,note,items}]})
                 if(saved)setDraft(null)
               }}>Guardar</button>{draft!==null&&<button type="button" className="nota-btn-cancelar" disabled={busy} onClick={()=>{setDraft(null);if(!activeRecord)noteRef.current?.focus()}}>{activeRecord?'Cancelar':'Descartar borrador'}</button>}</div>
-              <p className="accreditation-muted">La demo no interpreta automáticamente. Si cambiás el texto, revisá los alimentos en el editor.</p></>}
+              <p className="accreditation-muted">La demo no interpreta el texto. Ajustá los alimentos en el editor.</p></>}
           </div>
         </section>
       </div>

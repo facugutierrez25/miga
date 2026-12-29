@@ -22,7 +22,7 @@ export default function LandingPage() {
   <div className="land-container land-hero">
     <div className="land-hero__text">
       <h1>Seguí tu plan sin complicarte<b>.</b></h1>
-      <p className="land-lead">Organizá tus comidas, anotá lo que comiste como hablás y mirá cómo venís con tu plan. Porciones, hábitos y progreso, con o sin nutricionista.</p>
+      <p className="land-lead">Organizá tus comidas, anotá lo que comiste y mirá cómo venís con tu plan, con o sin nutricionista.</p>
       <div className="land-hero__actions"><Link className="land-button land-button--primary" to="/register">Crear cuenta</Link><a className="land-button land-button--secondary" href="#profesionales">Soy nutricionista</a></div>
       <a className="land-install-link" href="#instalar">Cómo agregar Miga a tu inicio</a>
     </div>
@@ -40,7 +40,7 @@ export default function LandingPage() {
           <p className="land-portions"><span><i className="land-dot land-dot--protein" aria-hidden="true"></i>1 Proteínas</span><span><i className="land-dot land-dot--grain" aria-hidden="true"></i>1 Cereales</span><span><i className="land-dot land-dot--fat" aria-hidden="true"></i>1 Grasas</span><span><i className="land-dot land-dot--vegetable" aria-hidden="true"></i>2 Verduras</span></p>
         </div>
         <h3>Cargás tu plan</h3>
-        <p>Importá un PDF con texto seleccionable o pegá el texto de tu plan; revisalo antes de guardarlo. También podés cargar tus comidas y porciones paso a paso.</p>
+        <p>Importá un PDF con texto seleccionable, pegá tu plan o cargalo a mano. Revisalo antes de guardar.</p>
       </li>
       <li className="land-step">
         <div className="land-step__visual">
@@ -48,7 +48,7 @@ export default function LandingPage() {
           <span className="land-muted land-small">o lo dictás, o tocás lo de siempre</span>
         </div>
         <h3>Anotás como hablás</h3>
-        <p>Escribí o dictá lo que comiste. Revisá y corregí cómo Miga lo entendió. Lo de siempre queda a un toque.</p>
+        <p>Escribí o dictá lo que comiste. Revisá la interpretación y repetí lo de siempre con un toque.</p>
       </li>
       <li className="land-step">
         <div className="land-step__visual">
@@ -59,7 +59,7 @@ export default function LandingPage() {
           </ul>
         </div>
         <h3>Ves cómo vas</h3>
-        <p>Cada comida es una miga: llena si salió como el plan, a medias si faltó o sobró algo. Y siempre te dice qué.</p>
+        <p>Cada comida es una miga: llena si seguís el plan, a medias si faltó o sobró algo. Ves qué faltó o sobró.</p>
       </li>
     </ol>
   </section>
@@ -67,10 +67,10 @@ export default function LandingPage() {
   <section className="land-container land-week" aria-labelledby="landing-week">
     <div className="land-week__text">
       <h2 id="landing-week">Tu semana entra en una tarjeta.</h2>
-      <p className="land-lead">Una fila por comida y una columna por día. De un vistazo ves qué días salieron como el plan y en qué comida se te complica.</p>
+      <p className="land-lead">Una fila por comida, una columna por día. Mirá qué comidas se ajustan al plan.</p>
       <div className="land-export">
         <h3>Tu semana, lista para la consulta.</h3>
-        <p>Descargá tu semana en Excel o PDF para compartirla vos. Si te vinculás con un profesional en Miga, elegís qué información puede consultar.</p>
+        <p>Descargá tu semana en Excel o PDF. Si te vinculás con un profesional, elegís qué información puede ver.</p>
       </div>
     </div>
     <div>
@@ -84,14 +84,14 @@ export default function LandingPage() {
     <LandingHabits />
     <div className="land-habits__text">
       <h2 id="landing-habits">Tus hábitos también se anotan.</h2>
-      <p className="land-lead">Elegí qué hábitos querés seguir, configurá sus metas y anotalos con un toque. Probá estos dos ejemplos tocando las migas.</p>
+      <p className="land-lead">Elegí tus hábitos y metas. Probá anotarlos tocando las migas.</p>
     </div>
   </section>
 
   <section className="land-container land-install" id="instalar" aria-labelledby="landing-install">
     <div className="land-heading">
       <h2 id="landing-install">Miga en tu pantalla de inicio.</h2>
-      <p className="land-lead">Agregala a tu celular y entrá desde su ícono, sin buscar la página cada vez. No necesitás descargarla de una tienda.</p>
+      <p className="land-lead">Abrí Miga desde el ícono de tu celular. Sin descargarla de una tienda.</p>
     </div>
     <InstallGuide />
   </section>

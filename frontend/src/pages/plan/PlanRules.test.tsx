@@ -303,7 +303,7 @@ test('borrar hábito pide confirmación y conserva los registros', async () => {
   expect(api.deleteHabit).not.toHaveBeenCalled()
   expect(
     screen.getByText(
-      'Si ya tiene registros, se archiva y deja de mostrarse; sus registros se conservan.'
+      'Si tiene registros, se archiva y deja de mostrarse. Se conservan los registros.'
     )
   ).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar borrado' }))

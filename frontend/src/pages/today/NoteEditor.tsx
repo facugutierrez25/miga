@@ -60,7 +60,7 @@ export function NoteEditor({ onCancelEdit, meal, textareaId, textareaRef, text, 
     {!loadingSuggestions && suggestions.length > 0 && !hasNote && !text.trim() && (
       <section className="nota-sugerencias" aria-labelledby={`sugerencias-${meal.id}`}>
         <h3 id={`sugerencias-${meal.id}`} className="nota-sugerencias__titulo">Lo de siempre</h3>
-        <p className="nota-sugerencias__ayuda">Anotá en un toque o ajustá antes de guardar.</p>
+        <p className="nota-sugerencias__ayuda">Guardá directo o ajustá primero.</p>
         {suggestions.map((s, i) => (
           <div className="nota-sugerencia__fila" key={i}>
           <button

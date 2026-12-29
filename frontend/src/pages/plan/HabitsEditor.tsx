@@ -50,7 +50,7 @@ export default function HabitsEditor({ token, plan, mutate, onDirtyChange, disab
 
   return (
     <section aria-label="Hábitos">
-      {plan.habitos.length === 0 && <p>Todavía no tenés hábitos. Sirven para registrar acciones y metas de tu día o semana. Tocá Agregar hábito para crear uno.</p>}
+      {plan.habitos.length === 0 && <p>Todavía no tenés hábitos. Tocá Agregar hábito.</p>}
       {plan.habitos.map((habit) => (
         <article className="rules-card" key={habit.uid}>
           <button type="button" className="rules-item" aria-label={`Editar ${habit.name}`} onClick={() => openEditor(habit)}><strong><Miga aspect="empty" /> {habit.name}</strong>
@@ -63,7 +63,7 @@ export default function HabitsEditor({ token, plan, mutate, onDirtyChange, disab
               onDirtyChange={onDirtyChange}
               habit={editing}
               onCancel={closeEditor}
-              deleteAction={<InlineDelete name={habit.name} onDelete={() => confirmDelete(habit.uid)} hint="Si ya tiene registros, se archiva y deja de mostrarse; sus registros se conservan." />}
+              deleteAction={<InlineDelete name={habit.name} onDelete={() => confirmDelete(habit.uid)} hint="Si tiene registros, se archiva y deja de mostrarse. Se conservan los registros." />}
               onSave={async (input) => {
                 await save(input)
               }}

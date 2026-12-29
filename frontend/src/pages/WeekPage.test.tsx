@@ -80,8 +80,8 @@ test('Exportar abre una hoja con Excel y PDF, sin CSV ni link, y cierra con Esca
   const trigger = screen.getByRole('button', { name: 'Exportar' })
   trigger.focus()
   fireEvent.click(trigger)
-  const dialog = screen.getByRole('dialog', { name: 'Exportar para tu nutri' })
-  expect(dialog).toHaveTextContent('Miga no lo comparte con nadie')
+  const dialog = screen.getByRole('dialog', { name: 'Exportar semana' })
+  expect(dialog).toHaveTextContent('Vos elegís con quién compartirlos')
   expect(screen.queryByText(/CSV/)).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument()
   fireEvent.keyDown(dialog, { key: 'Escape' })
@@ -358,7 +358,7 @@ test.each(['1', '0'])('el parámetro exportar=%s controla la apertura inicial de
   window.history.replaceState({}, '', `/semana?exportar=${value}`)
   try {
     render(<WeekPage />)
-    const dialog = screen.queryByRole('dialog', { name: 'Exportar para tu nutri' })
+    const dialog = screen.queryByRole('dialog', { name: 'Exportar semana' })
     if (value === '1') {
       expect(dialog).toBeInTheDocument()
       fireEvent.keyDown(dialog!, { key: 'Escape' })

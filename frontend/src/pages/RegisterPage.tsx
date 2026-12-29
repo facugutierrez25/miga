@@ -56,7 +56,7 @@ export default function RegisterPage() {
       await register(email, password)
       navigate('/verificar-email', { state: { email } })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido.')
+      setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta. Intentá de nuevo.')
     } finally {
       setLoading(false)
     }

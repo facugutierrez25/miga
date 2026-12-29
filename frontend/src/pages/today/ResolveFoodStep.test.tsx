@@ -21,7 +21,7 @@ test('cuenta y separa los alimentos sin reconocer del resumen', async () => {
   renderToday()
   expect(await screen.findByRole('button', { name: 'Así lo entendí' })).toBeInTheDocument()
   await openDetails()
-  expect(screen.getByText('Sin reconocer: no cuenta hasta que me digas qué es')).toBeVisible()
+  expect(screen.getByText('Sin reconocer: no suma porciones')).toBeVisible()
   expect(screen.getAllByText('«milanesa rara»')[0]).toBeInTheDocument()
   expect(screen.getByText('cantidad estimada')).toHaveClass('tag')
 })
@@ -33,7 +33,7 @@ test('resuelve por catálogo y deshace restaurando el aviso', async () => {
   expect(screen.getByRole('heading', { name: '¿Qué es «milanesa rara»?' })).toBeVisible()
   fireEvent.click(await screen.findByRole('button', { name: 'Es esto: Milanesa' }))
   await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind: 'SAME_AS', ruleUid: 'milanesa', remember: true }))
-  expect(await screen.findByText(/Listo:.*Milanesa/)).toHaveTextContent('Lo voy a reconocer la próxima vez.')
+  expect(await screen.findByText(/Listo:.*Milanesa/)).toHaveTextContent('Guardado para próximas comidas.')
   vi.mocked(recordsApi.undoResolveItem).mockImplementation(async () => {
     mockGetDayRecord.mockResolvedValue({ ...emptyDay, meals: [{ mealId: 1, status: 'REGISTRADA' as const, noteId: 3, noteVersion: 7, noteText: 'nota', items: [unknownFood], comparison: [] }] })
     return { status: 'REGISTRADA' as const, replacedItemIds: [resolved.id], items: [unknownFood] }
@@ -75,10 +75,10 @@ test('muestra error y vuelve con foco mediante volver y Escape', async () => {
 test.each([['Comida flexible', 'FLEXIBLE'], ['No cuenta', 'NOT_COUNTED']])('resuelve %s sin recordar', async (label, kind) => {
   mockResolution()
   await openResolution()
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Reconocerlo siempre que lo escriba' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Usar siempre' }))
   fireEvent.click(screen.getByRole('button', { name: label }))
   await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind, remember: false }))
-  expect(await screen.findByText(/Listo:/)).not.toHaveTextContent('Lo voy a reconocer')
+  expect(await screen.findByText(/Listo:/)).not.toHaveTextContent('Guardado para próximas comidas')
 })
 
 test('permite decidir si recordar antes de elegir una coincidencia', async () => {
@@ -88,12 +88,12 @@ test('permite decidir si recordar antes de elegir una coincidencia', async () =>
     { uid: 'pollo', alcance: 'CATALOGO', alimento: 'Pollo', sinonimos: [], tipo: 'NORMAL', groupUid: null, textoRegla: '2 porciones', ajustadoPorUid: null },
   ])
   await openResolution()
-  const remember = screen.getByRole('checkbox', { name: 'Reconocerlo siempre que lo escriba' })
+  const remember = screen.getByRole('checkbox', { name: 'Usar siempre' })
   const actions = await screen.findAllByRole('button', { name: /Es esto/ })
   expect(remember.compareDocumentPosition(actions[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect(remember).toHaveAccessibleDescription('También se aplicará a futuras comidas.')
+  expect(remember).toHaveAccessibleDescription('Se guarda en Tus alimentos.')
   fireEvent.click(remember)
-  expect(remember).toHaveAccessibleDescription('Solo se aplicará a esta comida.')
+  expect(remember).toHaveAccessibleDescription('Solo esta comida.')
   fireEvent.click(screen.getByRole('button', { name: 'Es esto: Milanesa' }))
   await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind: 'SAME_AS', ruleUid: 'milanesa', remember: false }))
 })
@@ -104,7 +104,7 @@ test('al corregir, reintenta el catálogo sin perder la búsqueda ni la selecci�
   ])
   mockResolution()
   await openResolution()
-  const remember = screen.getByRole('checkbox', { name: 'Reconocerlo siempre que lo escriba' })
+  const remember = screen.getByRole('checkbox', { name: 'Usar siempre' })
   fireEvent.click(remember)
   expect(await screen.findByText('No se pudo buscar. Intentá de nuevo.')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Volver a buscar' }))
