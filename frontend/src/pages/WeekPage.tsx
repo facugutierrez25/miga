@@ -6,6 +6,7 @@ import BottomSheet from '../components/BottomSheet'
 import Segmented from '../components/Segmented'
 import Skeleton, { LoadingSkeleton } from '../components/Skeleton'
 import { mealStatus, mealAspect } from '../lib/mealStatus'
+import { displayUnit } from '../lib/displayUnit'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/authTypes'
 import Brand from '../components/Brand'
@@ -121,7 +122,7 @@ function daySummary(day: WeekDayDto, future: boolean): string {
   if (meals.length === 0) return 'sin comidas en el plan'
   const inPlan = meals.filter(m => m.status === 'EN_PLAN').length
   const loggedMeals = meals.filter(m => m.status !== 'SIN_ANOTAR').length
-  return `${inPlan} de ${meals.length} comidas como el plan, ${loggedMeals} anotadas`
+  return `${inPlan} de ${meals.length} ${meals.length === 1 ? 'comida' : 'comidas'} como el plan, ${loggedMeals} ${loggedMeals === 1 ? 'anotada' : 'anotadas'}`
 }
 
 function dayHabits(week: WeekSummaryDto, day: WeekDayDto) {
@@ -158,7 +159,7 @@ export function DayDetail({ day, week, todayISO, openDay }: DayDetailProps) {
         </h2>
         {isToday && <span className="semana-dia__hoy">Hoy</span>}
         {goal > 0 && day.date <= todayISO && (
-          <span className="semana-dia__porciones">{fmtN(recorded)} de {fmtN(goal)} porciones</span>
+          <span className="semana-dia__porciones">{fmtN(recorded)} de {fmtN(goal)} {displayUnit('porciones', goal)}</span>
         )}
       </div>
 
@@ -447,7 +448,7 @@ export default function WeekPage() {
             {pastMeals.length > 0 && (
               <p className="semana-resumen__texto">
                 <span className="semana-resumen__num">{mealsInPlan}<small> de {pastMeals.length}</small></span>
-                <span>comidas como el plan esta semana</span>
+                <span>{pastMeals.length === 1 ? 'comida' : 'comidas'} como el plan esta semana</span>
               </p>
             )}
             <Segmented label="Vista de la semana" value={view} onChange={setView}

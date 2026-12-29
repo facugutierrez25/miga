@@ -17,7 +17,7 @@ import {
 import { MAX_NOTE_LENGTH, NoteEditor } from './NoteEditor'
 import { UnderstoodSheet, UnderstoodItems } from './UnderstoodSheet'
 import { fmt, type GroupInfo } from './helpers'
-import { mealStatus } from '../../lib/mealStatus'
+import { mealStatus, portionDifferenceText } from '../../lib/mealStatus'
 import { useEffect, useLayoutEffect, useRef, useState, memo } from 'react'
 import { type MealDto } from '../../api/plans'
 // El borrador vive fuera del editor para conservarse al cambiar de comida.
@@ -296,7 +296,7 @@ export const MealNoteSection = memo(function MealNoteSection({
             const amount = extra ? group.recorded - group.expected : group.expected - group.recorded
             return <li key={group.foodGroupId}>
               <i className="nota-item__dot" style={{ background: groupsMap[group.foodGroupId]?.token ?? 'var(--muted)' }} aria-hidden="true" />
-              {extra ? 'De más: ' : 'Faltó '}{fmt(amount)} {amount === 1 ? 'porción' : 'porciones'} de {group.name.trim() || groupsMap[group.foodGroupId]?.name || 'un grupo del plan'}
+              {portionDifferenceText(amount, group.name.trim() || groupsMap[group.foodGroupId]?.name || 'un grupo del plan', extra)}
             </li>
           })}
         </ul>}

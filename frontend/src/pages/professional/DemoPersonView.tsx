@@ -6,6 +6,7 @@ import type { MealDto } from '../../api/plans'
 import type { MealDayDto, MealStatusCode } from '../../api/records'
 import type { WeekSummaryDto } from '../../api/week'
 import { GROUP_PALETTE } from '../../groupColors'
+import { portionDifferenceText } from '../../lib/mealStatus'
 import type { CrumbRow } from '../../components/crumbSlots'
 import { DayStrip } from '../today/DayStrip'
 import { DayDetail, WeekCard, WeekSheet } from '../WeekPage'
@@ -87,7 +88,7 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
             {(!activeRecord||draft!==null)&&<p className="toca" aria-label="Te toca">{active.portions.map(p=><span key={p.group}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(p.group)].token})`}}/>{p.portions} {p.group}</span>)}</p>}
             {activeRecord&&draft===null?<><p className="comida__texto">{activeRecord.noteText}</p>{activeRecord.items.length===0&&<p className="accreditation-muted">Anotación guardada, sin alimentos confirmados.</p>}<ul className="dif">
               {DEMO_GROUPS.map(g=>{const delta=Math.round(10*((activeRecord.items.filter(i=>i.group===g).reduce((s,i)=>s+(i.portions??0),0))-(active.portions.find(p=>p.group===g)?.portions??0)))/10
-                return delta!==0&&activeRecord.items.length>0?<li key={g}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(g)].token})`}}/>{delta<0?'Faltó':'De más:'} {Math.abs(delta)} {Math.abs(delta)===1?'porción':'porciones'} de {g}</li>:null})}
+                return delta!==0&&activeRecord.items.length>0?<li key={g}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(g)].token})`}}/>{portionDifferenceText(Math.abs(delta),g,delta>0)}</li>:null})}
               </ul><div className="fila-links"><button type="button" className="nota-link" onClick={()=>setDraft(activeRecord.noteText??'')}>Editar</button><button type="button" className="nota-link" onClick={()=>setOpen(true)}>Así lo entendí</button></div>
             </>:<><label htmlFor="demo-note" className="nota-label">¿Qué comiste?</label><textarea ref={noteRef} id="demo-note" className="nota-textarea" maxLength={400} rows={3} disabled={busy} value={draft??''} onChange={e=>setDraft(e.target.value)} placeholder="Anotá lo que comiste…"/>
               <div className="nota-acciones"><button type="button" className="nota-btn-guardar" disabled={busy||!draft?.trim()} onClick={async()=>{

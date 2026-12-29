@@ -501,7 +501,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
                     <span className="plan-historial__fecha">
                       {new Date(h.supersededAt).toLocaleDateString('es-UY', { day: 'numeric', month: 'long', year: 'numeric' })}
                     </span>
-                    <span className="plan-historial__detalle">{h.mealCount} comidas</span>
+                    <span className="plan-historial__detalle">{h.mealCount} {h.mealCount === 1 ? 'comida' : 'comidas'}</span>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                     </svg>

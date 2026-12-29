@@ -68,10 +68,10 @@ test('identifica el día actual y su fecha completa en ambas vistas', () => {
 
 test('la tira de la semana anuncia cada día con su resumen y marca el elegido', () => {
   render(<WeekPage />)
-  const day = screen.getByRole('button', { name: /lunes, 26 de octubre de 2026, hoy: 0 de 1 comidas como el plan, 1 anotadas/ })
+  const day = screen.getByRole('button', { name: /lunes, 26 de octubre de 2026, hoy: 0 de 1 comida como el plan, 1 anotada/ })
   expect(day).toHaveAttribute('aria-pressed', 'true')
   expect(day).toHaveAttribute('aria-current', 'date')
-  expect(screen.getByText('comidas como el plan esta semana').parentElement).toHaveTextContent('0 de 1comidas como el plan esta semana')
+  expect(screen.getByText('comida como el plan esta semana').parentElement).toHaveTextContent('0 de 1comida como el plan esta semana')
 })
 
 test('Exportar abre una hoja con Excel y PDF, sin CSV ni link, y cierra con Escape devolviendo el foco', async () => {
@@ -440,4 +440,12 @@ test('si se cancela compartir, conserva la vista previa y no copia el resumen', 
   await waitFor(() => expect(screen.getByRole('button', { name: 'Compartir' })).toBeEnabled())
   expect(screen.getByRole('textbox', { name: 'Resumen para compartir' })).toBeInTheDocument()
   expect(writeText).not.toHaveBeenCalled()
+})
+
+
+test.each([[1, 'porción'], [2, 'porciones'], [1.5, 'porciones']] as const)('el detalle diario usa concordancia para meta %s', (goal, word) => {
+  const base = defaultUseWeek('tok', 'user@miga.uy', '2026-10-26')
+  vi.mocked(useWeek).mockReturnValue({ ...base, data: { ...base.data!, days: [{ ...base.data!.days[0], totalGoal: goal, totalRecorded: 0.5 }] } })
+  render(<WeekPage />)
+  expect(screen.getByText(`0,5 de ${String(goal).replace('.', ',')} ${word}`)).toBeInTheDocument()
 })

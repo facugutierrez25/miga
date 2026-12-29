@@ -8,6 +8,7 @@ const newMeal = (meals: DemoMeal[] = []): DemoMeal => {
   while (meals.some(meal => meal.name.toLowerCase().trim() === name.toLowerCase())) name = `Nueva comida ${suffix++}`
   return { name, time: '12:00', portions: [{ group:'Cereales',portions:1 }] }
 }
+const dayLabel = (dayAgo: number) => dayAgo === 0 ? 'Hoy' : dayAgo === 1 ? 'Ayer' : `Hace ${dayAgo} días`
 const newItem = (): DemoItem => ({ food:'Alimento',quantity:1,unit:'u',group:'Cereales',portions:1 })
 function GroupSelect({ value, onChange }: { value: DemoGroup; onChange: (value:DemoGroup)=>void }) {
   return <select value={value} onChange={e=>onChange(e.target.value as DemoGroup)}>{DEMO_GROUPS.map(g=><option key={g}>{g}</option>)}</select>
@@ -51,7 +52,7 @@ export default function DemoEditor({ initial, initialPerson = 0, initialMeal = n
         <button type="button" className="accreditation-secondary" disabled={data.people.length<=1} onClick={()=>{setData(d=>({...d,people:d.people.filter((_,i)=>i!==personIndex)}));setPersonIndex(0)}}>Quitar persona</button>
       </div>
       <label>Nombre<input required maxLength={80} value={person.name} onChange={e=>changePerson(p=>({...p,name:e.target.value}))}/></label>
-      <details open={initialMeal!==null||undefined}><summary>Plan alimentario · {person.meals.length} comidas</summary>
+      <details open={initialMeal!==null||undefined}><summary>Plan alimentario · {person.meals.length} {person.meals.length===1?'comida':'comidas'}</summary>
         {person.meals.map((meal,m)=><details key={m} className="demo-nested" open={personIndex===initialPerson&&m===initialMeal||undefined} ref={personIndex===initialPerson&&m===initialMeal?target:undefined}><summary>{meal.name}</summary>
           <label>Comida<input required maxLength={60} value={meal.name} onChange={e=>changeMeal(m,v=>({...v,name:e.target.value}))}/></label>
           <label>Hora<input type="time" required value={meal.time} onChange={e=>changeMeal(m,v=>({...v,time:e.target.value}))}/></label>
@@ -65,9 +66,9 @@ export default function DemoEditor({ initial, initialPerson = 0, initialMeal = n
         </details>)}
         <button type="button" className="accreditation-secondary" disabled={person.meals.length>=8} onClick={()=>changePerson(p=>({...p,meals:[...p.meals,newMeal(p.meals)]}))}>Agregar comida</button>
       </details>
-      <details><summary>Anotaciones · {person.records.length} registros</summary>
-        {person.records.map((record,r)=><details key={r} className="demo-nested"><summary>{record.dayAgo===0?'Hoy':`Hace ${record.dayAgo} días`} · {person.meals[record.mealIndex]?.name}</summary>
-          <label>Día<select value={record.dayAgo} onChange={e=>changeRecord(r,v=>({...v,dayAgo:Number(e.target.value)}))}>{Array.from({length:7},(_,i)=><option value={i} key={i}>{i===0?'Hoy':`Hace ${i} días`}</option>)}</select></label>
+      <details><summary>Anotaciones · {person.records.length} {person.records.length===1?'registro':'registros'}</summary>
+        {person.records.map((record,r)=><details key={r} className="demo-nested"><summary>{dayLabel(record.dayAgo)} · {person.meals[record.mealIndex]?.name}</summary>
+          <label>Día<select value={record.dayAgo} onChange={e=>changeRecord(r,v=>({...v,dayAgo:Number(e.target.value)}))}>{Array.from({length:7},(_,i)=><option value={i} key={i}>{dayLabel(i)}</option>)}</select></label>
           <label>Comida<select value={record.mealIndex} onChange={e=>changeRecord(r,v=>({...v,mealIndex:Number(e.target.value)}))}>{person.meals.map((m,i)=><option value={i} key={i}>{m.name}</option>)}</select></label>
           <label>Anotación<textarea required maxLength={400} rows={3} value={record.note} onChange={e=>changeRecord(r,v=>({...v,note:e.target.value}))}/></label>
           {record.items.map((item,i)=><div className="demo-nested" key={i}>
