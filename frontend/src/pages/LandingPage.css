@@ -168,3 +168,7 @@
 
 .land-page .land-initial { display: flex; flex-direction: column; gap: 12px; }
 .land-page .land-list > li { padding: 0; }
+
+.land-page .land-install-link { font-size: 15px; font-weight: 600; text-underline-offset: 3px; }
+.land-page .land-install { scroll-margin-top: max(16px, env(safe-area-inset-top, 0px)); }
+.land-page .land-install .land-heading { margin-bottom: 24px; }
