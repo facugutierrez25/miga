@@ -246,3 +246,10 @@
 .activity-preference { padding: var(--s4); }
 .activity-preference p { margin: var(--s2) 0; line-height: 1.5; }
 .activity-preference button { min-height: 44px; white-space: normal; }
+
+.perfil-install summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; cursor: pointer; list-style: none; font-size: 15px; }
+.perfil-install summary::-webkit-details-marker { display: none; }
+.perfil-install summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.perfil-install summary:hover { background: var(--surface-2); }
+.perfil-install-arrow { margin-left: auto; flex: none; color: var(--muted); }
+.perfil-install[open] .perfil-install-arrow { transform: rotate(90deg); }

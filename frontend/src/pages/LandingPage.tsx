@@ -2,6 +2,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/authTypes'
 import Brand from '../components/Brand'
 import Miga from '../components/Miga'
+import InstallGuide from '../components/InstallGuide'
 import { useTitle } from '../hooks/useTitle'
 import { LandingDemo, LandingHabits, StampGrid } from './landing/LandingExamples'
 import './LandingPage.css'
@@ -23,6 +24,7 @@ export default function LandingPage() {
       <h1>Seguí tu plan sin complicarte<b>.</b></h1>
       <p className="land-lead">Organizá tus comidas, anotá lo que comiste como hablás y mirá cómo venís con tu plan. Porciones, hábitos y progreso, con o sin nutricionista.</p>
       <div className="land-hero__actions"><Link className="land-button land-button--primary" to="/register">Crear cuenta</Link><a className="land-button land-button--secondary" href="#profesionales">Soy nutricionista</a></div>
+      <a className="land-install-link" href="#instalar">Cómo agregar Miga a tu inicio</a>
     </div>
 
     <LandingDemo />
@@ -84,6 +86,14 @@ export default function LandingPage() {
       <h2 id="landing-habits">Tus hábitos también se anotan.</h2>
       <p className="land-lead">Elegí qué hábitos querés seguir, configurá sus metas y anotalos con un toque. Probá estos dos ejemplos tocando las migas.</p>
     </div>
+  </section>
+
+  <section className="land-container land-install" id="instalar" aria-labelledby="landing-install">
+    <div className="land-heading">
+      <h2 id="landing-install">Miga en tu pantalla de inicio.</h2>
+      <p className="land-lead">Agregala a tu celular y entrá desde su ícono, sin buscar la página cada vez. No necesitás descargarla de una tienda.</p>
+    </div>
+    <InstallGuide />
   </section>
 
   <section className="land-container land-professional" id="profesionales" aria-labelledby="landing-professional">
