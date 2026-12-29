@@ -8,6 +8,7 @@ import { listAccreditations, reviewAccreditation, submitAccreditation, cancelAcc
 import { flushSync } from 'react-dom'
 import ProfessionalBetaAdmin from './ProfessionalBetaAdmin'
 import ProfessionalAdminOverview from './ProfessionalAdminOverview'
+import DemoWorkspace from './DemoWorkspace'
 import { betaFromHash, initialProfessionalBetaToken, clearInitialProfessionalBeta } from '../professionalBetaMemory'
 import { useAccreditation } from './useAccreditation'
 import './ProfessionalAccreditationPage.css'
@@ -182,15 +183,17 @@ function AdminReview({ token, admissionEnabled }: { token: string; admissionEnab
   </section>
 }
 function AdminWorkspace({token, admissionEnabled}: {token: string; admissionEnabled: boolean}) {
-  const [tab,setTab]=useState<'overview'|'invitations'|'accreditations'>('overview')
+  const [tab,setTab]=useState<'overview'|'invitations'|'accreditations'|'demo'>('overview')
   return <>
     <nav className="admin-tabs" aria-label="Administración">
       <button type="button" aria-pressed={tab==='overview'} onClick={()=>setTab('overview')}>Resumen</button>
       <button type="button" aria-pressed={tab==='invitations'} onClick={()=>setTab('invitations')}>Invitaciones</button>
       <button type="button" aria-pressed={tab==='accreditations'} onClick={()=>setTab('accreditations')}>Acreditaciones</button>
+      <button type="button" aria-pressed={tab==='demo'} onClick={()=>setTab('demo')}>Demo</button>
     </nav>
     {tab==='overview' ? <ProfessionalAdminOverview token={token}/> :
       tab==='invitations' ? <ProfessionalBetaAdmin token={token}/> :
+      tab==='demo' ? <DemoWorkspace token={token} startEditing/> :
       <AdminReview token={token} admissionEnabled={admissionEnabled}/>}
   </>
 }
