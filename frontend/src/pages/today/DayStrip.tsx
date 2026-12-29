@@ -7,6 +7,7 @@ import Miga from '../../components/Miga'
 import Crumbs from '../../components/Crumbs'
 import { mealAspect, mealStatus } from '../../lib/mealStatus'
 import { fmt } from './helpers'
+import { displayUnit } from '../../lib/displayUnit'
 
 interface Props {
   meals: MealDto[]
@@ -60,7 +61,7 @@ export function DayStrip({ meals, records, selectedId, nextId, onSelect, total, 
       })}
     </div>
     <button type="button" className="tira__pie" aria-expanded={expanded} aria-controls="hoy-grupos" onClick={() => setExpanded(!expanded)}>
-      Tu día por grupo<span>{fmt(done)} de {fmt(total)} porciones</span>
+      Tu día por grupo<span>{fmt(done)} de {fmt(total)} {displayUnit('porciones', total)}</span>
     </button>
     {expanded && <div id="hoy-grupos" className="grupos"><Crumbs rows={rows} /></div>}
   </section>

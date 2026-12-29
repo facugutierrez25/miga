@@ -38,6 +38,11 @@ describe('Migas', () => {
     expect(screen.getByRole('img', { name: 'Grasas: 0,5 de 2,5 porciones' })).toBeInTheDocument()
   })
 
+  it('usa singular si la meta es una porción', () => {
+    render(<Crumbs rows={[{ id: 1, name: 'Frutas', color: 'var(--g-fru)', done: 0.5, total: 1 }]} />)
+    expect(screen.getByRole('img', { name: 'Frutas: 0,5 de 1 porción' })).toBeInTheDocument()
+  })
+
   it('dice cuánto se comió de más', () => {
     render(<Crumbs rows={[{ id: 1, name: 'Cereales', color: 'var(--g-cer)', done: 7, total: 6 }]} />)
     expect(screen.getByRole('img', { name: 'Cereales: 7 de 6 porciones, 1 de más' })).toBeInTheDocument()

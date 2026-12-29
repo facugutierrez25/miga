@@ -187,7 +187,7 @@ test('al guardar suma al día también los grupos que esa comida no tenía previ
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   expect(await screen.findByText('3 de 4 porciones')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Tu d.a por grupo/ }))
-  expect(screen.getAllByRole('img', { name: 'Frutas: 1 de 1 porciones' }).length).toBeGreaterThan(0)
+  expect(screen.getAllByRole('img', { name: 'Frutas: 1 de 1 porción' }).length).toBeGreaterThan(0)
 })
 
 test('una respuesta guardada no se reporta como error si falla la recarga del día', async () => {

@@ -24,16 +24,26 @@ function statusFromCode(code: string): MealStatus {
 }
 
 function fmt(value: number): string {
-  return value % 1 === 0 ? String(value) : value.toFixed(1).replace('.', ',')
+  return String(Number(value.toFixed(1))).replace('.', ',')
+}
+
+// La misma frase para el detalle, el aviso de guardado y la demo.
+function missingVerb(isSingular: boolean): string {
+  return isSingular ? 'Faltó' : 'Faltaron'
+}
+
+export function portionDifferenceText(amount: number, group: string, extra: boolean): string {
+  const quantity = fmt(amount)
+  return `${extra ? 'De más:' : missingVerb(quantity === '1')} ${quantity} ${quantity === '1' ? 'porción' : 'porciones'} de ${group}`
 }
 
 export type MealStateKind = 'ok' | 'warn' | 'ask' | 'noted' | 'none'
 
 function describeGroups(groups: GroupStatusDto[], diff: (s: GroupStatusDto) => number): string {
   const parts = groups.map((s, index) => {
-    const quantity = diff(s)
-    const portionWord = index === 0 ? ` ${quantity === 1 ? 'porción' : 'porciones'}` : ''
-    return `${fmt(quantity)}${portionWord} de ${s.name?.trim() || 'un grupo del plan'}`
+    const quantity = fmt(diff(s))
+    const portionWord = index === 0 ? ` ${quantity === '1' ? 'porción' : 'porciones'}` : ''
+    return `${quantity}${portionWord} de ${s.name?.trim() || 'un grupo del plan'}`
   })
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}` : parts[0]
 }
@@ -47,7 +57,7 @@ export function mealStatus(mealDay: { noteText: string | null; comparison?: Grou
   const missing = comparison.filter(s => s.status === 'CASI' || s.status === 'SIN_ANOTAR')
   const extra = comparison.filter(s => s.status === 'DE_MAS')
   const parts = [
-    missing.length > 0 ? `Faltó ${describeGroups(missing, s => s.expected - s.recorded)}` : '',
+    missing.length > 0 ? `${missingVerb(missing.length === 1 && fmt(missing[0].expected - missing[0].recorded) === '1')} ${describeGroups(missing, s => s.expected - s.recorded)}` : '',
     extra.length > 0 ? `De más: ${describeGroups(extra, s => s.recorded - s.expected)}` : '',
   ].filter(Boolean)
   return { ...status, text: parts.length > 0 ? parts.join(' · ') : status.text }
