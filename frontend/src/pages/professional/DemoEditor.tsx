@@ -1,8 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEMO_GROUPS, type DemoData, type DemoGroup, type DemoPerson, type DemoMeal, type DemoRecord, type DemoItem } from '../../api/professionalDemo'
 import { defaultDemo } from './demoData'
 
-const newMeal = (): DemoMeal => ({ name: 'Nueva comida', time: '12:00', portions: [{ group:'Cereales',portions:1 }] })
+const newMeal = (meals: DemoMeal[] = []): DemoMeal => {
+  let name = 'Nueva comida'
+  let suffix = 2
+  while (meals.some(meal => meal.name.toLowerCase().trim() === name.toLowerCase())) name = `Nueva comida ${suffix++}`
+  return { name, time: '12:00', portions: [{ group:'Cereales',portions:1 }] }
+}
 const newItem = (): DemoItem => ({ food:'Alimento',quantity:1,unit:'u',group:'Cereales',portions:1 })
 function GroupSelect({ value, onChange }: { value: DemoGroup; onChange: (value:DemoGroup)=>void }) {
   return <select value={value} onChange={e=>onChange(e.target.value as DemoGroup)}>{DEMO_GROUPS.map(g=><option key={g}>{g}</option>)}</select>
@@ -10,8 +15,20 @@ function GroupSelect({ value, onChange }: { value: DemoGroup; onChange: (value:D
 function NumberField({ value, onChange, max=12, step=0.1 }: { value:number; onChange:(n:number)=>void; max?:number; step?:number }) {
   return <input type="number" required min={0} max={max} step={step} value={Number.isFinite(value)?value:''} onChange={e=>onChange(e.target.valueAsNumber)}/>
 }
-export default function DemoEditor({ initial, initialPerson = 0, busy, onSave, onCancel }: { initial:DemoData; initialPerson?:number; busy:boolean; onSave:(data:DemoData)=>void; onCancel:()=>void }) {
-  const [data,setData]=useState(()=>structuredClone(initial))
+export default function DemoEditor({ initial, initialPerson = 0, initialMeal = null, busy, onSave, onCancel }: { initial:DemoData; initialPerson?:number; initialMeal?:number|null; busy:boolean; onSave:(data:DemoData)=>void; onCancel:()=>void }) {
+  const [data,setData]=useState(()=>{
+    const draft=structuredClone(initial)
+    const meals=draft.people[initialPerson].meals
+    if(initialMeal===meals.length&&meals.length<8)meals.push(newMeal(meals))
+    return draft
+  })
+  const target=useRef<HTMLDetailsElement>(null)
+  useEffect(()=>{
+    if(initialMeal===null)return
+    const summary=target.current?.querySelector('summary')
+    summary?.focus({preventScroll:true})
+    target.current?.scrollIntoView?.({block:'start'})
+  },[initialMeal])
   const [personIndex,setPersonIndex]=useState(initialPerson)
   const person=data.people[personIndex]
   function changePerson(update:(current:DemoPerson)=>DemoPerson) {
@@ -34,8 +51,8 @@ export default function DemoEditor({ initial, initialPerson = 0, busy, onSave, o
         <button type="button" className="accreditation-secondary" disabled={data.people.length<=1} onClick={()=>{setData(d=>({...d,people:d.people.filter((_,i)=>i!==personIndex)}));setPersonIndex(0)}}>Quitar persona</button>
       </div>
       <label>Nombre<input required maxLength={80} value={person.name} onChange={e=>changePerson(p=>({...p,name:e.target.value}))}/></label>
-      <details><summary>Plan alimentario · {person.meals.length} comidas</summary>
-        {person.meals.map((meal,m)=><details key={m} className="demo-nested"><summary>{meal.name}</summary>
+      <details open={initialMeal!==null||undefined}><summary>Plan alimentario · {person.meals.length} comidas</summary>
+        {person.meals.map((meal,m)=><details key={m} className="demo-nested" open={personIndex===initialPerson&&m===initialMeal||undefined} ref={personIndex===initialPerson&&m===initialMeal?target:undefined}><summary>{meal.name}</summary>
           <label>Comida<input required maxLength={60} value={meal.name} onChange={e=>changeMeal(m,v=>({...v,name:e.target.value}))}/></label>
           <label>Hora<input type="time" required value={meal.time} onChange={e=>changeMeal(m,v=>({...v,time:e.target.value}))}/></label>
           {meal.portions.map((p,i)=><div className="demo-row" key={i}>
@@ -46,7 +63,7 @@ export default function DemoEditor({ initial, initialPerson = 0, busy, onSave, o
           <button type="button" className="accreditation-secondary" disabled={meal.portions.length===6} onClick={()=>changeMeal(m,v=>({...v,portions:[...v.portions,{group:DEMO_GROUPS.find(g=>!v.portions.some(p=>p.group===g))!,portions:1}]}))}>Agregar grupo</button>
           <button type="button" className="accreditation-secondary" disabled={person.meals.length===1} onClick={()=>changePerson(p=>({...p,meals:p.meals.filter((_,i)=>i!==m),records:p.records.filter(r=>r.mealIndex!==m).map(r=>({...r,mealIndex:r.mealIndex>m?r.mealIndex-1:r.mealIndex}))}))}>Quitar comida y sus registros</button>
         </details>)}
-        <button type="button" className="accreditation-secondary" disabled={person.meals.length>=8} onClick={()=>changePerson(p=>({...p,meals:[...p.meals,newMeal()]}))}>Agregar comida</button>
+        <button type="button" className="accreditation-secondary" disabled={person.meals.length>=8} onClick={()=>changePerson(p=>({...p,meals:[...p.meals,newMeal(p.meals)]}))}>Agregar comida</button>
       </details>
       <details><summary>Anotaciones · {person.records.length} registros</summary>
         {person.records.map((record,r)=><details key={r} className="demo-nested"><summary>{record.dayAgo===0?'Hoy':`Hace ${record.dayAgo} días`} · {person.meals[record.mealIndex]?.name}</summary>

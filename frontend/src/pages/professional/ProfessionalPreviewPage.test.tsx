@@ -133,3 +133,71 @@ test('registro en Miga Gratis guarda exclusivamente en el documento de demo y ma
   expect(screen.getByRole('navigation',{name:'Vistas de demostración'})).toBeVisible()
   expect(vi.mocked(fetch).mock.calls.every(call=>String(call[0]).endsWith('/api/v1/professional/demo'))).toBe(true)
 })
+
+test('editar una anotación de demo no atribuye los alimentos del texto anterior al nuevo',async()=>{
+  const initial=defaultDemo()
+  let revision=0
+  let data=initial
+  vi.mocked(fetch).mockImplementation(async (_url,opts)=>{
+    if(opts?.method==='PUT') {
+      data=JSON.parse(String(opts.body)).data
+      revision++
+    }
+    return new Response(JSON.stringify({revision,data}),{status:200})
+  })
+  render(route())
+  fireEvent.click(await screen.findByRole('button',{name:'Miga Gratis'}))
+  const original=initial.people[0].records.find(r=>r.dayAgo===0&&r.mealIndex===0)!
+  expect(original.items.length).toBeGreaterThan(0)
+  fireEvent.click(screen.getByRole('button',{name:'Editar'}))
+  fireEvent.click(screen.getByRole('button',{name:'Guardar'}))
+  await waitFor(()=>expect(screen.queryByLabelText('¿Qué comiste?')).not.toBeInTheDocument())
+  expect(data.people[0].records.find(r=>r.dayAgo===0&&r.mealIndex===0)).toEqual(original)
+  fireEvent.click(screen.getByRole('button',{name:'Editar'}))
+  fireEvent.change(screen.getByLabelText('¿Qué comiste?'),{target:{value:'Texto corregido de prueba'}})
+  fireEvent.click(screen.getByRole('button',{name:'Cancelar'}))
+  expect(data.people[0].records.find(r=>r.dayAgo===0&&r.mealIndex===0)).toEqual(original)
+  fireEvent.click(screen.getByRole('button',{name:'Editar'}))
+  fireEvent.change(screen.getByLabelText('¿Qué comiste?'),{target:{value:'Texto corregido de prueba'}})
+  fireEvent.click(screen.getByRole('button',{name:'Guardar'}))
+  expect(await screen.findByText('Anotación guardada, sin alimentos confirmados.')).toBeVisible()
+  expect(data.people[0].records.find(r=>r.dayAgo===0&&r.mealIndex===0)).toEqual({...original,note:'Texto corregido de prueba',items:[]})
+  expect(data.people[0].records.filter(r=>r.dayAgo!==0||r.mealIndex!==0)).toEqual(initial.people[0].records.filter(r=>r!==original))
+  fireEvent.click(screen.getByRole('button',{name:'Así lo entendí'}))
+  expect(screen.getByText('No hay alimentos confirmados para esta anotación.')).toBeVisible()
+  expect(vi.mocked(fetch).mock.calls.every(call=>String(call[0]).endsWith('/api/v1/professional/demo'))).toBe(true)
+  expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+test('Mi plan de demo abre la comida elegida y agrega sólo después de guardar', async()=>{
+  const initial=defaultDemo()
+  let data=initial
+  let revision=0
+  vi.mocked(fetch).mockImplementation(async (_url,opts)=>{
+    if(opts?.method==='PUT'){data=JSON.parse(String(opts.body)).data;revision++}
+    return new Response(JSON.stringify({revision,data}),{status:200})
+  })
+  render(route())
+  fireEvent.click(await screen.findByRole('button',{name:'Miga Gratis'}))
+  fireEvent.click(screen.getByRole('button',{name:'Mi plan'}))
+  fireEvent.click(screen.getByRole('button',{name:/Almuerzo/}))
+  const editing=screen.getAllByDisplayValue('Almuerzo').find(el=>el.tagName==='INPUT')!
+  expect(editing.closest('details')).toHaveAttribute('open')
+  expect(editing.closest('details')?.parentElement?.closest('details')).toHaveAttribute('open')
+  expect(screen.getAllByDisplayValue('Desayuno').find(el=>el.tagName==='INPUT')!.closest('details')).not.toHaveAttribute('open')
+  fireEvent.change(editing,{target:{value:'Almuerzo cambiado'}})
+  fireEvent.click(screen.getByRole('button',{name:'Cancelar'}))
+  expect(screen.getByRole('heading',{name:'Mi plan'})).toBeVisible()
+  expect(data.people[0].meals).toEqual(initial.people[0].meals)
+  fireEvent.click(screen.getByRole('button',{name:'+ Agregar comida'}))
+  expect(screen.getByDisplayValue('Nueva comida').closest('details')).toHaveAttribute('open')
+  expect(fetch).toHaveBeenCalledTimes(1)
+  fireEvent.change(screen.getByDisplayValue('Nueva comida'),{target:{value:'Colación'}})
+  fireEvent.click(screen.getByRole('button',{name:'Guardar demo'}))
+  expect(await screen.findByRole('heading',{name:'Mi plan'})).toBeVisible()
+  expect(screen.getByRole('button',{name:/Colación/})).toBeVisible()
+  expect(data.people[0].meals).toEqual([...initial.people[0].meals,{name:'Colación',time:'12:00',portions:[{group:'Cereales',portions:1}]}])
+  expect(data.people[0].records).toEqual(initial.people[0].records)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(vi.mocked(fetch).mock.calls.every(call=>String(call[0]).endsWith('/api/v1/professional/demo'))).toBe(true)
+})

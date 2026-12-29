@@ -27,8 +27,8 @@ function mealStatus(person: DemoPerson, mealIndex: number, dayAgo: number): Meal
   return diffs.every(d=>d===0) ? 'EN_PLAN' : diffs.some(d=>d<0) && diffs.some(d=>d>0) ? 'MIXED' : diffs.some(d=>d<0) ? 'CASI' : 'DE_MAS'
 }
 
-export function DemoPersonView({ person, configure, save, busy }: { person: DemoPerson; configure:()=>void; save:(p:DemoPerson)=>Promise<boolean>; busy:boolean }) {
-  const [screen, setScreen] = useState<'today'|'week'|'plan'>('today')
+export function DemoPersonView({ person, configure, save, busy, startInPlan=false }: { person: DemoPerson; configure:(index:number)=>void; startInPlan?:boolean; save:(p:DemoPerson)=>Promise<boolean>; busy:boolean }) {
+  const [screen, setScreen] = useState<'today'|'week'|'plan'>(startInPlan?'plan':'today')
   const [dayAgo,setDayAgo]=useState(0)
   const [mealIndex,setMealIndex]=useState(0)
   const [weekView,setWeekView]=useState<'day'|'sheet'>('day')
@@ -74,7 +74,7 @@ export function DemoPersonView({ person, configure, save, busy }: { person: Demo
           <div className="comida__cab"><h2>{active.name}</h2><span className="comida__hora">{active.time}</span><StatusChip status={mealStatus(person,mealIndex,dayAgo)}/></div>
           <div className="nota-body">
             {(!activeRecord||draft!==null)&&<p className="toca" aria-label="Te toca">{active.portions.map(p=><span key={p.group}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(p.group)].token})`}}/>{p.portions} {p.group}</span>)}</p>}
-            {activeRecord&&draft===null?<><p className="comida__texto">{activeRecord.noteText}</p><ul className="dif">
+            {activeRecord&&draft===null?<><p className="comida__texto">{activeRecord.noteText}</p>{activeRecord.items.length===0&&<p className="accreditation-muted">Anotación guardada, sin alimentos confirmados.</p>}<ul className="dif">
               {DEMO_GROUPS.map(g=>{const delta=Math.round(10*((activeRecord.items.filter(i=>i.group===g).reduce((s,i)=>s+(i.portions??0),0))-(active.portions.find(p=>p.group===g)?.portions??0)))/10
                 return delta!==0&&activeRecord.items.length>0?<li key={g}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(g)].token})`}}/>{delta<0?'Faltó':'De más:'} {Math.abs(delta)} {Math.abs(delta)===1?'porción':'porciones'} de {g}</li>:null})}
               </ul><div className="fila-links"><button type="button" className="nota-link" onClick={()=>setDraft(activeRecord.noteText??'')}>Editar</button><button type="button" className="nota-link" onClick={()=>setOpen(true)}>Así lo entendí</button></div>
@@ -82,10 +82,13 @@ export function DemoPersonView({ person, configure, save, busy }: { person: Demo
               <div className="nota-acciones"><button type="button" className="nota-btn-guardar" disabled={busy||!draft?.trim()} onClick={async()=>{
                 if(!draft?.trim())return
                 const existing=person.records.find(r=>r.dayAgo===dayAgo&&r.mealIndex===mealIndex)
-                const saved=await save({...person,records:[...person.records.filter(r=>r!==existing),{dayAgo,mealIndex,note:draft.trim(),items:existing?.items??[]}]})
+                const note=draft.trim()
+                // La demo no interpreta texto: no atribuir al texto nuevo los alimentos del anterior.
+                const items=existing?.note===note?existing.items:[]
+                const saved=await save({...person,records:[...person.records.filter(r=>r!==existing),{dayAgo,mealIndex,note,items}]})
                 if(saved)setDraft(null)
               }}>Guardar</button>{activeRecord&&<button type="button" className="nota-btn-recargar" onClick={()=>setDraft(null)}>Cancelar</button>}</div>
-              <p className="accreditation-muted">Guardado de prueba. Configurá las equivalencias en el editor.</p></>}
+              <p className="accreditation-muted">La demo no interpreta automáticamente. Si cambiás el texto, revisá los alimentos en el editor.</p></>}
           </div>
         </section>
       </div>
@@ -97,8 +100,8 @@ export function DemoPersonView({ person, configure, save, busy }: { person: Demo
         <DayDetail day={week.days.find(d=>d.date===selectedDate)!} week={week} todayISO={date} openDay={()=>setScreen('today')}/></>:<WeekSheet week={week} todayISO={date}/>}
     </div></div>:<div className="mi-plan-page"><header className="mi-plan-header"><h1 className="mi-plan-header__title">Mi plan</h1></header><div className="mi-plan-body">
       <p className="plan-updated">Actualizado el {demoDay(date,6)}</p><section className="plan-section"><h2>Tus comidas</h2><p className="plan-hint">Tocá una comida para editarla.</p>
-      <div className="meal-list">{person.meals.map((m,i)=><button type="button" className="plan-comida" key={i} onClick={configure}><span className="plan-meal-heading"><strong>{m.name}</strong><span className="plan-meal-meta">{m.time}</span></span><span className="plan-chevron" aria-hidden="true">›</span><span className="plan-portions">{m.portions.map(p=><span key={p.group} className="plan-portion" style={{'--chip-dot':`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(p.group)].token})`} as CSSProperties}>{p.portions} {p.group}</span>)}</span></button>)}
-      <button type="button" className="btn-agregar" onClick={configure}>+ Agregar comida</button></div></section>
+      <div className="meal-list">{person.meals.map((m,i)=><button type="button" className="plan-comida" key={i} disabled={busy} onClick={()=>configure(i)}><span className="plan-meal-heading"><strong>{m.name}</strong><span className="plan-meal-meta">{m.time}</span></span><span className="plan-chevron" aria-hidden="true">›</span><span className="plan-portions">{m.portions.map(p=><span key={p.group} className="plan-portion" style={{'--chip-dot':`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(p.group)].token})`} as CSSProperties}>{p.portions} {p.group}</span>)}</span></button>)}
+      <button type="button" className="btn-agregar" disabled={busy||person.meals.length>=8} onClick={()=>configure(person.meals.length)}>+ Agregar comida</button></div></section>
       <section className="plan-section"><h2 className="plan-totals-title"><button type="button" aria-expanded={totals} onClick={()=>setTotals(v=>!v)}>Tu día completo<span className="plan-chevron" aria-hidden="true">{totals?'⌄':'›'}</span></button></h2>
       {totals&&<div className="plan-totals">{rows.map(r=><div key={r.id}><span className="plan-portion" style={{'--chip-dot':r.color} as CSSProperties}>{r.name}</span><strong>{r.total}</strong></div>)}</div>}</section>
     </div></div>}
