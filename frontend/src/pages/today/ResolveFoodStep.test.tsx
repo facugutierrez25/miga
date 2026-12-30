@@ -33,13 +33,16 @@ test('resuelve por catálogo y deshace restaurando el aviso', async () => {
   expect(screen.getByRole('heading', { name: '¿Qué es «milanesa rara»?' })).toBeVisible()
   fireEvent.click(await screen.findByRole('button', { name: 'Es esto: Milanesa' }))
   await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind: 'SAME_AS', ruleUid: 'milanesa', remember: true }))
-  expect(await screen.findByText(/Listo:.*Milanesa/)).toHaveTextContent('Guardado para próximas comidas.')
+  const notice = await screen.findByText('«milanesa rara»: cuenta como Milanesa. Se usará en próximas comidas.')
+  expect(notice).toHaveAttribute('role', 'status')
+  expect(within(notice).queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
   vi.mocked(recordsApi.undoResolveItem).mockImplementation(async () => {
     mockGetDayRecord.mockResolvedValue({ ...emptyDay, meals: [{ mealId: 1, status: 'REGISTRADA' as const, noteId: 3, noteVersion: 7, noteText: 'nota', items: [unknownFood], comparison: [] }] })
     return { status: 'REGISTRADA' as const, replacedItemIds: [resolved.id], items: [unknownFood] }
   })
   fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
-  expect(await screen.findByText('Listo, quedó como antes.')).toBeInTheDocument()
+  expect(await screen.findByText('Corrección deshecha.')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Así lo entendí' })).toHaveFocus()
   expect(recordsApi.undoResolveItem).toHaveBeenCalledWith('tok', expect.any(String), { occurrenceId: 'occ', ruleUid: 'rule' })
   expect(screen.getByRole('button', { name: 'Decime qué es «milanesa rara»' })).toBeInTheDocument()
 })
@@ -78,7 +81,7 @@ test.each([['Comida flexible', 'FLEXIBLE'], ['No cuenta', 'NOT_COUNTED']])('resu
   fireEvent.click(screen.getByRole('checkbox', { name: 'Usar siempre' }))
   fireEvent.click(screen.getByRole('button', { name: label }))
   await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind, remember: false }))
-  expect(await screen.findByText(/Listo:/)).not.toHaveTextContent('Guardado para próximas comidas')
+  expect(await screen.findByText(/«milanesa rara»:.*Solo esta comida\./)).not.toHaveTextContent('Se usará en próximas comidas')
 })
 
 test('permite decidir si recordar antes de elegir una coincidencia', async () => {
@@ -113,4 +116,17 @@ test('al corregir, reintenta el catálogo sin perder la búsqueda ni la selecci�
   expect(remember).not.toBeChecked()
   fireEvent.click(result)
   await waitFor(() => expect(recordsApi.resolveItem).toHaveBeenCalledWith('tok', expect.any(String), 501, { kind: 'SAME_AS', ruleUid: 'milanesa', remember: false }))
+})
+
+test('al fallar Deshacer, informa la acción que falló y permite reintentar', async () => {
+  mockResolution()
+  vi.mocked(searchCatalog).mockResolvedValue([])
+  await openResolution()
+  fireEvent.click(screen.getByRole('button', { name: 'Comida flexible' }))
+  const undo = await screen.findByRole('button', { name: 'Deshacer' })
+  vi.mocked(recordsApi.undoResolveItem).mockRejectedValueOnce(new Error('sin red'))
+  fireEvent.click(undo)
+  expect(await screen.findByText('No se pudo deshacer. Probá de nuevo.')).toBeVisible()
+  expect(undo).toBeEnabled()
+  expect(screen.getByText('«milanesa rara»: comida flexible. Se usará en próximas comidas.')).toBeVisible()
 })
