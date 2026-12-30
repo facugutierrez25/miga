@@ -52,10 +52,11 @@ test.each(['Sí', 'No'])('responder %s quita la pregunta y actualiza el estado d
   mockGetDayRecord.mockResolvedValue({ ...emptyDay, meals: [meal] })
   vi.mocked(recordsApi.saveAnswer).mockResolvedValue(undefined)
   renderToday()
-  const button = await screen.findByRole('button', { name: answer })
+  const accessibleName = answer === 'Sí' ? 'Sí, comí Proteínas' : 'No, no comí Proteínas'
+  const button = await screen.findByRole('button', { name: accessibleName })
   mockGetDayRecord.mockResolvedValue({ ...emptyDay, meals: [{ ...meal, status: 'EN_PLAN', comparison: [] }] })
   fireEvent.click(button)
   await waitFor(() => expect(mockGetDayRecord).toHaveBeenCalledTimes(2))
-  expect(screen.queryByRole('button', { name: answer })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: accessibleName })).not.toBeInTheDocument()
   expect(screen.getAllByText('Como el plan').length).toBeGreaterThan(0)
 })

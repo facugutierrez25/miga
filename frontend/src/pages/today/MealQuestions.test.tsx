@@ -1,5 +1,5 @@
 import { mockGetMyPlan, mockGetDayRecord, planWithMeal, renderToday, openNote } from './test-utils'
-import { act, screen, fireEvent } from '@testing-library/react'
+import { act, screen, fireEvent, within } from '@testing-library/react'
 import { vi, test, expect } from 'vitest'
 import * as recordsApi from '../../api/records'
 
@@ -18,7 +18,7 @@ test.each([true, false])('responde si el catálogo cuenta como flexible desde Ho
   mockGetDayRecord.mockResolvedValue({ date: '2025-01-01', summary: [], meals: [{ mealId: 1,
     status: flexible ? 'FLEXIBLE' : 'REGISTRADA', noteId: 1, noteText: '60 g jamón', noteVersion: 1,
     items: [updated], comparison: [] }] })
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: flexible ? 'Sí' : 'No' })) })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: flexible ? 'Sí, jamón cuenta como comida flexible' : 'No, jamón no cuenta como comida flexible' })) })
   expect(recordsApi.answerFlexible).toHaveBeenCalledWith('tok', expect.any(String), 7, flexible)
   expect(screen.queryByText('¿Tu plan cuenta «jamón» como comida flexible?')).not.toBeInTheDocument()
 })
@@ -35,16 +35,36 @@ test.each([true, false])('responde antes de guardar y reconcilia o revierte la p
   mockGetDayRecord.mockResolvedValue(day)
   renderToday()
   await openNote()
-  fireEvent.click(screen.getByRole('button', { name: 'Sí' }))
-  expect(screen.queryByRole('button', { name: 'Sí' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Sí, comí Proteínas' }))
+  expect(screen.queryByRole('button', { name: 'Sí, comí Proteínas' })).not.toBeInTheDocument()
   expect(request).toHaveBeenCalledTimes(1)
   if (success) mockGetDayRecord.mockResolvedValue({ ...day, meals: [{ ...day.meals[0], comparison: [] }] })
   await act(async () => { if (success) resolve(); else reject(new Error('offline')) })
   if (success) {
-    expect(screen.queryByRole('button', { name: 'Sí' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sí, comí Proteínas' })).not.toBeInTheDocument()
     expect(mockGetDayRecord).toHaveBeenCalledTimes(2)
   } else {
-    expect(screen.getByRole('button', { name: 'Sí' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Sí, comí Proteínas' })).toBeEnabled()
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo guardar la respuesta')
   }
+})
+
+test('identifica cada respuesta por su grupo cuando hay varias preguntas', async () => {
+  mockGetMyPlan.mockResolvedValue(planWithMeal)
+  mockGetDayRecord.mockResolvedValue({
+    date: '2025-01-01', summary: [], meals: [{ mealId: 1, status: 'PREGUNTAR', noteId: 1,
+      noteText: 'leche y pan', noteVersion: 1, items: [], comparison: [
+        { foodGroupId: 1, name: 'Proteínas', expected: 1, recorded: 0, status: 'PREGUNTAR' },
+        { foodGroupId: 2, name: 'Cereales', expected: 1, recorded: 0, status: 'PREGUNTAR' },
+      ] }],
+  })
+  renderToday()
+  await openNote()
+  const protein = screen.getByRole('group', { name: '¿Comiste Proteínas?' })
+  const cereal = screen.getByRole('group', { name: '¿Comiste Cereales?' })
+  expect(within(protein).getByRole('button', { name: 'Sí, comí Proteínas' })).toHaveTextContent('Sí')
+  expect(within(cereal).getByRole('button', { name: 'No, no comí Cereales' })).toHaveTextContent('No')
+  vi.mocked(recordsApi.saveAnswer).mockResolvedValue(undefined)
+  await act(async () => fireEvent.click(within(cereal).getByRole('button', { name: 'No, no comí Cereales' })))
+  expect(recordsApi.saveAnswer).toHaveBeenCalledWith('tok', expect.any(String), 1, { foodGroupId: 2, consumed: false })
 })

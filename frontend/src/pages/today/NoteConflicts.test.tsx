@@ -67,7 +67,7 @@ test('un borrador empezado sobre una versión vieja sigue dando conflicto tras u
   await openNote()
 
   fireEvent.change(screen.getByRole('textbox', { name: '¿Qué comiste?' }), { target: { value: 'leche y pan' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Sí' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sí, comí Proteínas' }))
   await waitFor(() => expect(mockGetDayRecord).toHaveBeenCalledTimes(2))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 

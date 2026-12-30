@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { FlexibleQuestions } from './FlexibleQuestions'
 import { answerFlexible, type EntryItemDto } from '../../api/records'
@@ -18,7 +18,7 @@ test.each([true, false])('guarda la respuesta flexible y actualiza los ítems (%
   const view = render(<FlexibleQuestions items={[item]} token="token" date="2026-11-11" onSaved={onSaved} />)
   expect(screen.getByText('¿Tu plan cuenta «jamón» como comida flexible?')).toBeInTheDocument()
   expect(screen.getByText('Si elegís Sí, suma sus grupos y cuenta como flexible.')).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: flexible ? 'Sí' : 'No' }))
+  fireEvent.click(screen.getByRole('button', { name: flexible ? 'Sí, jamón cuenta como comida flexible' : 'No, jamón no cuenta como comida flexible' }))
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(result))
   expect(answerFlexible).toHaveBeenLastCalledWith('token', '2026-11-11', 7, flexible)
   view.rerender(<FlexibleQuestions items={result.items} token="token" date="2026-11-11" onSaved={onSaved} />)
@@ -28,7 +28,16 @@ test.each([true, false])('guarda la respuesta flexible y actualiza los ítems (%
 test('permite reintentar cuando falla la respuesta', async () => {
   vi.mocked(answerFlexible).mockRejectedValue(new Error('offline'))
   render(<FlexibleQuestions items={[item]} token="token" date="2026-11-11" onSaved={vi.fn()} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Sí' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sí, jamón cuenta como comida flexible' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar la respuesta')
-  expect(screen.getByRole('button', { name: 'Sí' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Sí, jamón cuenta como comida flexible' })).toBeEnabled()
+})
+
+test('distingue las preguntas de alimentos y conserva la explicación accesible', () => {
+  render(<FlexibleQuestions items={[item, { ...item, id: 8, food: 'queso' }]} token="token" date="2026-11-11" onSaved={vi.fn()} />)
+  const first = screen.getByRole('group', { name: '¿Tu plan cuenta «jamón» como comida flexible?' })
+  const second = screen.getByRole('group', { name: '¿Tu plan cuenta «queso» como comida flexible?' })
+  expect(first).toHaveAccessibleDescription('Si elegís Sí, suma sus grupos y cuenta como flexible.')
+  expect(within(first).getByRole('button', { name: 'Sí, jamón cuenta como comida flexible' })).toHaveTextContent('Sí')
+  expect(within(second).getByRole('button', { name: 'No, queso no cuenta como comida flexible' })).toHaveTextContent('No')
 })
