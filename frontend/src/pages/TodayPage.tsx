@@ -27,6 +27,7 @@ import { type MealDayDto, type NoteInterpretationDto, type PatchItemResultDto } 
 import TodayHabits from '../components/TodayHabits'
 import { usePlan } from '../hooks/usePlan'
 import { useDayRecord } from '../hooks/useDayRecord'
+import { invalidateRequestCache } from '../api/client'
 
 export default function TodayPage() {
   const { token, email } = useAuth()
@@ -186,6 +187,8 @@ function TodayContent() {
 
   const reloadPlan = planLoad.reload
   const handleReload = useCallback(async () => {
+    // Recargar por conflicto debe leer el servidor, incluso si se volvió a Hoy hace segundos.
+    invalidateRequestCache()
     const [, day] = await Promise.all([reloadPlan(), reloadDay()])
     return day
   }, [reloadPlan, reloadDay])
