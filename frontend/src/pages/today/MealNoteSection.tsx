@@ -218,7 +218,16 @@ export const MealNoteSection = memo(function MealNoteSection({
       dirty.current = draftRevision.current !== submittedRevision
       baseVersion.current = interp.version
       setConflict(false)
-      if (!dirty.current) setEditing(false)
+      if (!dirty.current) {
+        // El editor desaparece tras guardar. Recuperar el foco sólo si todavía
+        // está allí (o el botón de sugerencia ya desapareció), no si se navegó.
+        const editor = textareaRef.current
+        const active = document.activeElement
+        if (editor && (active === document.body || active === editor ||
+          (active instanceof HTMLElement && active.classList.contains('nota-btn-guardar') &&
+            editor.closest('.nota-body')?.contains(active)))) pendingFocus.current = 'editar'
+        setEditing(false)
+      }
       onNoteSaved(interp, meal.id, value.trim())
       const status = mealStatus({
         status: interp.status, noteText: interp.text, comparison: interp.comparison,
