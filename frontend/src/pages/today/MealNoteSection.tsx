@@ -71,6 +71,8 @@ export const MealNoteSection = memo(function MealNoteSection({
   const [saving, setSaving] = useState(false)
   const showToast = (message: string | null) => onToast?.(message)
   const [error, setError] = useState<string | null>(null)
+  // El conflicto se conserva con el borrador aunque se desmonte el editor.
+  const visibleError = error ?? (conflict ? 'La nota o el plan cambió. Recargá antes de continuar.' : null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [confirming, setConfirming] = useState(false)
   const deleteRef = useRef<HTMLButtonElement>(null)
@@ -169,7 +171,7 @@ export const MealNoteSection = memo(function MealNoteSection({
   }
 
   async function handleDelete() {
-    if (!meal.id || saveInFlight.current) return
+    if (!meal.id || saveInFlight.current || conflict) return
     saveInFlight.current = true
     setSaving(true)
     setError(null)
@@ -263,7 +265,7 @@ export const MealNoteSection = memo(function MealNoteSection({
     await onAnswerSaved(meal.id).catch(() => {})
   }
   const feedback = (<>
-      {error && <p id={`nota-error-${meal.id}`} className="nota-error" role="alert">{error}</p>}
+      {visibleError && <p id={`nota-error-${meal.id}`} className="nota-error" role="alert">{visibleError}</p>}
       {conflict && (
         <button type="button" className="nota-btn-recargar" disabled={saving}
           onClick={async () => {
@@ -323,7 +325,7 @@ export const MealNoteSection = memo(function MealNoteSection({
         setConfirming(false)
         setEditing(false)
       }} meal={meal} textareaId={textareaId} textareaRef={textareaRef} text={text}
-        editDraft={editDraft} error={error} loadingSuggestions={loadingSuggestions} suggestions={suggestions}
+        editDraft={editDraft} error={visibleError} loadingSuggestions={loadingSuggestions} suggestions={suggestions}
         hasNote={hasNote} hasDraft={editing || text.length > 0} saving={saving} conflict={conflict} handleSave={handleSave}
         deleteRef={deleteRef} confirming={confirming}
         onConfirmDelete={() => { setConfirming(true); pendingFocus.current = 'confirmar' }}
