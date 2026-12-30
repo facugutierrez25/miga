@@ -31,10 +31,14 @@ function toISO(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
-function addWeeks(iso: string, delta: number): string {
+function addDays(iso: string, delta: number): string {
   const d = new Date(iso + 'T12:00:00')
-  d.setDate(d.getDate() + delta * 7)
+  d.setDate(d.getDate() + delta)
   return toISO(d)
+}
+
+function addWeeks(iso: string, delta: number): string {
+  return addDays(iso, delta * 7)
 }
 
 function mondayOf(iso: string): string {
@@ -362,11 +366,15 @@ export default function WeekPage() {
   const [view, setView] = useState<'day' | 'sheet'>('day')
   const [exportOpen, setExportOpen] = useState(() => new URLSearchParams(window.location.search).get('exportar') === '1')
   const [exportError, setExportError] = useState('')
-  const [refDate, setRefDate] = useState(() => mondayOf(toISO(new Date())))
+  const today = toISO(useNow())
+  const currentMonday = mondayOf(today)
+  const [refDate, setRefDate] = useState(() => currentMonday)
+  // La navegación depende de la fecha solicitada, no de la respuesta del servidor:
+  // durante una carga o un error no se debe poder avanzar a una semana futura.
+  const atCurrentWeek = refDate >= currentMonday
   const { data: week, status, retry } = useWeek(token, email, refDate)
   const loading = status === 'loading'
   const error = status === 'error' ? 'No se pudo cargar la semana.' : null
-  const today = toISO(useNow())
   const [selection, setSelection] = useState<{ weekStart: string; date: string } | null>(null)
 
   async function download(format: 'xlsx' | 'pdf') {
@@ -411,13 +419,13 @@ export default function WeekPage() {
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12 5l-5 5 5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
           <span className="semana-nav__title">
-            {week ? formatRange(week.weekStart, week.weekEnd) : '…'}
+            {formatRange(week?.weekStart ?? refDate, week?.weekEnd ?? addDays(refDate, 6))}
           </span>
           <button
             className="semana-nav__btn"
-            onClick={() => { if (!isCurrentWeek) setRefDate(r => addWeeks(r, 1)) }}
+            onClick={() => setRefDate(r => r >= currentMonday ? r : addWeeks(r, 1))}
             aria-label="Semana siguiente"
-            aria-disabled={isCurrentWeek}
+            aria-disabled={atCurrentWeek}
           >
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 5l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>

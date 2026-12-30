@@ -449,3 +449,29 @@ test.each([[1, 'porción'], [2, 'porciones'], [1.5, 'porciones']] as const)('el 
   render(<WeekPage />)
   expect(screen.getByText(`0,5 de ${String(goal).replace('.', ',')} ${word}`)).toBeInTheDocument()
 })
+
+
+test.each(['loading', 'error'] as const)('la navegación durante %s no avanza al futuro y mantiene visible el rango solicitado', status => {
+  const base = defaultUseWeek('tok', 'user@miga.uy', '2026-10-26')
+  const retry = vi.fn()
+  vi.mocked(useWeek).mockImplementation(() => ({
+    ...base, data: null, status, error: status === 'error' ? new Error('offline') : null, retry,
+  }))
+  render(<WeekPage />)
+  const next = screen.getByRole('button', { name: 'Semana siguiente' })
+  const previous = screen.getByRole('button', { name: 'Semana anterior' })
+  expect(next).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByText('26 de octubre al 1 de noviembre')).toBeVisible()
+  fireEvent.click(next)
+  expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-10-26')
+  fireEvent.click(previous)
+  expect(next).toHaveAttribute('aria-disabled', 'false')
+  expect(screen.getByText('19 al 25 de octubre')).toBeVisible()
+  fireEvent.click(next)
+  fireEvent.click(next)
+  expect(next).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByText('26 de octubre al 1 de noviembre')).toBeVisible()
+  expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-10-26')
+  if (status === 'error') fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+  expect(retry).toHaveBeenCalledTimes(status === 'error' ? 1 : 0)
+})
