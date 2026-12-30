@@ -25,14 +25,14 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
   const [rows, setRows] = useState([{ foodGroupId: Object.keys(groups)[0] || '', portions: '1' }])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
-  async function save(request: Omit<ResolveItemRequest, 'remember'>, name: string) {
+  async function save(request: Omit<ResolveItemRequest, 'remember'>, summary: string) {
     if (saving) return
     setSaving(true)
     onSaving(true)
     setError(false)
     try {
       const result = await resolveItem(token, date, item.id, { ...request, remember })
-      onResolved(result, `Listo: «${item.originalText || item.food}» cuenta como ${name}.${remember ? ' Guardado para próximas comidas.' : ''}`, remember)
+      onResolved(result, `«${item.originalText || item.food}»: ${summary}.${remember ? ' Se usará en próximas comidas.' : ' Solo esta comida.'}`, remember)
     } catch { setError(true) }
     finally { setSaving(false); onSaving(false) }
   }
@@ -57,7 +57,7 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
       {results.map(result => <article key={result.uid}>
         <strong>{result.alimento}</strong><p>{readableRule(result.textoRegla)}</p>
         {result.alcance && <p>{result.alcance === 'USUARIO' ? 'Tus alimentos' : result.alcance === 'PLAN' ? 'De tu plan' : 'Catálogo'}</p>}
-        <button type="button" className="resolve-primary" aria-label={`Es esto: ${result.alimento}`} onClick={() => void save({ kind: 'SAME_AS', ruleUid: result.uid }, result.alimento)}>Es esto</button>
+        <button type="button" className="resolve-primary" aria-label={`Es esto: ${result.alimento}`} onClick={() => void save({ kind: 'SAME_AS', ruleUid: result.uid }, `cuenta como ${result.alimento}`)}>Es esto</button>
       </article>)}
       <p>¿No está? Elegí cómo cuenta</p>
       <button type="button" onClick={() => setEditingGroups(true)}>Elegir grupos y porciones</button>
@@ -67,10 +67,10 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
           remove: 'Quitar', removeGroup: index => `Quitar grupo ${index + 1}`,
           add: '+ Agregar grupo',
         }} />
-        <button type="button" className="resolve-primary" disabled={!validGroups} onClick={() => void save({ kind: 'GROUPS', groups: rows.map(row => ({ foodGroupId: Number(row.foodGroupId), portions: Number(row.portions) })) }, 'lo que elegiste')}>Guardar</button>
+        <button type="button" className="resolve-primary" disabled={!validGroups} onClick={() => void save({ kind: 'GROUPS', groups: rows.map(row => ({ foodGroupId: Number(row.foodGroupId), portions: Number(row.portions) })) }, 'grupos y porciones corregidos')}>Guardar</button>
       </div>}
       <button type="button" onClick={() => void save({ kind: 'FLEXIBLE' }, 'comida flexible')}>Comida flexible</button>
-      <button type="button" onClick={() => void save({ kind: 'NOT_COUNTED' }, 'algo que no cuenta para el plan')}>No cuenta</button>
+      <button type="button" onClick={() => void save({ kind: 'NOT_COUNTED' }, 'no suma porciones')}>No cuenta</button>
       <button type="button" className="nota-link" onClick={onBack}>Dejar sin reconocer</button>
     </fieldset>
     {error && <p role="alert">No se pudo guardar. Probá de nuevo.</p>}

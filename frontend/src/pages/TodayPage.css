@@ -768,7 +768,9 @@
 .entendido-dialog .nota-items { gap: var(--s3); }
 .entendido-dialog .nota-entendido__resumen { margin: 0; }
 
-.resolve-notice { background: var(--warn-soft); padding: 1rem; border-radius: var(--radius-control); margin-block: 1rem; overflow-wrap: anywhere; }
+.resolve-notice { display: grid; gap: var(--s2); background: var(--surface-2); padding: var(--s3); border-radius: var(--radius-control); margin-block: 1rem; overflow-wrap: anywhere; }
+.resolve-notice p { margin: 0; min-width: 0; }
+.resolve-notice button { justify-self: end; min-width: 44px; }
 .resolve-unknown { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-block: .75rem; }
 .resolve-food .resolve-primary { background: var(--primary); color: var(--on-primary); border: 0; padding: .6rem 1rem; border-radius: var(--radius-sm); }
 .resolve-food fieldset { border: 0; padding: 0; min-width: 0; display: grid; gap: .75rem; }

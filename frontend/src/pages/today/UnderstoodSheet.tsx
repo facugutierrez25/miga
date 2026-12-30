@@ -64,13 +64,16 @@ export function UnderstoodSheet({ open, onClose, headingRef, mealId, children, i
             onPatched(result); setUndo(result.undo); setBanner(message); setUndoError(false)
             onSelect(null)
           }} /> : <>
-          {banner && <div className="resolve-notice" role="status">{banner} {undo && <button type="button" disabled={saving} onClick={async () => {
+          {banner && <div className="resolve-notice"><p role="status">{banner}</p>{undo && <button type="button" disabled={saving} onClick={async () => {
             setSaving(true); setUndoError(false)
-            try { onPatched(await undoResolveItem(token, date, undo)); setUndo(null); setBanner('Listo, quedó como antes.') }
+            try {
+              onPatched(await undoResolveItem(token, date, undo)); setUndo(null); setBanner('Corrección deshecha.')
+              headingRef.current?.focus()
+            }
             catch { setUndoError(true) }
             finally { setSaving(false) }
           }}>Deshacer</button>}</div>}
-          {undoError && <p role="alert">No se pudo guardar. Probá de nuevo.</p>}
+          {undoError && <p role="alert">No se pudo deshacer. Probá de nuevo.</p>}
           <p className="muted sm">Corregí esta comida. «Usar siempre» guarda una equivalencia para próximas anotaciones, sin cambiar las porciones de tu plan.</p>
           {unknown.length > 0 && <ul className="lista nota-items">{unknown.map(item => <li key={item.id}>
             <i className="nota-item__dot" style={{ background: 'var(--muted)' }} aria-hidden="true" />
