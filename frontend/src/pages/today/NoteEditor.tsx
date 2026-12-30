@@ -97,7 +97,7 @@ export function NoteEditor({ onCancelEdit, meal, textareaId, textareaRef, text, 
       {!hasNote && hasDraft && <button type="button" className="nota-btn-cancelar" disabled={saving} onClick={onCancelEdit}>Descartar borrador</button>}
       {hasNote && !confirming && <>
         <button type="button" className="nota-btn-cancelar" disabled={saving} onClick={onCancelEdit}>Cancelar</button>
-        <button type="button" className="nota-btn-cancelar" ref={deleteRef} disabled={saving} onClick={onConfirmDelete}>Borrar lo anotado</button>
+        <button type="button" className="nota-btn-cancelar" ref={deleteRef} disabled={saving || conflict} onClick={onConfirmDelete}>Borrar lo anotado</button>
       </>}
 
     </div>
@@ -108,7 +108,7 @@ export function NoteEditor({ onCancelEdit, meal, textareaId, textareaRef, text, 
           ¿Borrar todo lo anotado en {meal.name}? Se quita la nota y lo que sumó al día.
         </p>
         <div className="nota-confirmar__acciones">
-          <button type="button" ref={confirmRef} className="nota-btn-confirmar" disabled={saving}
+          <button type="button" ref={confirmRef} className="nota-btn-confirmar" disabled={saving || conflict}
             onClick={() => void handleDelete()}>
             Borrar
           </button>

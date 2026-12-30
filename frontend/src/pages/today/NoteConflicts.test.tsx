@@ -4,6 +4,7 @@ import {
   mockSaveNote,
   mockDeleteNote,
   planWithMeal,
+  twoMealPlan,
   emptyDay,
   renderToday,
   openNote,
@@ -187,3 +188,30 @@ test('quitar con conflicto ofrece Recargar', async () => {
   expect(screen.getByText('La nota cambió.')).toBeInTheDocument()
 })
 
+
+test('al volver a una comida en conflicto explica por qué no se puede guardar ni borrar hasta recargar', async () => {
+  mockGetMyPlan.mockResolvedValue(twoMealPlan)
+  mockGetDayRecord.mockResolvedValue(dayWithNote)
+  mockSaveNote.mockRejectedValueOnce(new recordsApi.NoteConflictError('Esta nota cambió en otro dispositivo. Recargá para ver la versión actual.'))
+  renderToday()
+  fireEvent.click(await screen.findByRole('button', { name: /Desayuno:/ }))
+  await openNote()
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mi borrador' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Esta nota cambió')
+  fireEvent.click(screen.getByRole('button', { name: /Cena:/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Desayuno:/ }))
+  const editor = screen.getByRole('textbox')
+  expect(editor).toHaveValue('mi borrador')
+  expect(screen.getByRole('alert')).toHaveTextContent('La nota o el plan cambió. Recargá antes de continuar.')
+  expect(editor).toHaveAccessibleDescription(/La nota o el plan cambió/)
+  expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Borrar lo anotado' })).toBeDisabled()
+  expect(mockDeleteNote).not.toHaveBeenCalled()
+  mockGetDayRecord.mockResolvedValue({ ...dayWithNote, meals: [{ ...dayWithNote.meals[0], noteVersion: 4 }] })
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  expect(editor).toHaveValue('mi borrador')
+  expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Borrar lo anotado' })).toBeEnabled()
+})
