@@ -14,10 +14,10 @@ import { Link } from 'react-router-dom'
 import ResolveFoodStep from './ResolveFoodStep'
 import './UnderstoodSheet.css'
 
-export function UnderstoodSheet({ open, onClose, headingRef, mealId, children, items, token, date, groups, onPatched, selected, onSelect }: {
+export function UnderstoodSheet({ open, onClose, headingRef, fallbackRef, mealId, children, items, token, date, groups, onPatched, selected, onSelect }: {
   selected: EntryItemDto | null
   onSelect: (item: EntryItemDto | null) => void
-  open: boolean; onClose: () => void; headingRef: React.RefObject<HTMLHeadingElement | null>
+  open: boolean; onClose: () => void; fallbackRef?: React.RefObject<HTMLButtonElement | null>; headingRef: React.RefObject<HTMLHeadingElement | null>
   mealId: number | undefined; children: React.ReactNode
   items: EntryItemDto[]; token: string; date: string; groups: Record<number, GroupInfo>
   onPatched: (result: PatchItemResultDto) => void
@@ -31,7 +31,7 @@ export function UnderstoodSheet({ open, onClose, headingRef, mealId, children, i
   function back() { if (!saving) onSelect(null) }
   useEffect(() => {
     if (!open) { returnId.current = null; return }
-    if (selected) headingRef.current?.focus()
+    if (selected) { returnId.current = selected.id; headingRef.current?.focus() }
     else if (returnId.current !== null) {
       const target = buttons.current.get(returnId.current) ?? headingRef.current
       target?.focus()
@@ -51,7 +51,7 @@ export function UnderstoodSheet({ open, onClose, headingRef, mealId, children, i
     }
   }, [open])
 
-  return <Activity mode={open ? 'visible' : 'hidden'}><BottomSheet title={selected ? `¿Qué es «${selected.originalText || selected.food}»?` : 'Así lo entendí'}
+  return <Activity mode={open ? 'visible' : 'hidden'}><BottomSheet fallbackRef={fallbackRef} title={selected ? `¿Qué es «${selected.originalText || selected.food}»?` : 'Así lo entendí'}
     onClose={() => { if (!saving) { if (selected) back(); else onClose() } }}>
     <div className="understood-sheet" id={`entendido-dialog-${mealId}`} ref={node => {
         const title = node?.closest('.bottom-sheet')?.querySelector('h2') ?? null

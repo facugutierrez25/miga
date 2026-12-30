@@ -30,7 +30,7 @@ function tabStops(dialog: HTMLElement) {
 
 // Ciclo de foco de un diálogo modal: al abrir enfoca el primer control, Tab y Shift+Tab
 // quedan dentro del diálogo, Escape lo cierra y al cerrar el foco vuelve al disparador.
-export function useDialogFocus<T extends HTMLElement>(onClose: () => void, active = true) {
+export function useDialogFocus<T extends HTMLElement>(onClose: () => void, active = true, fallbackRef?: React.RefObject<HTMLElement | null>) {
   const dialogRef = useRef<T>(null)
   const closeRef = useRef(onClose)
 
@@ -42,6 +42,7 @@ export function useDialogFocus<T extends HTMLElement>(onClose: () => void, activ
     if (!active) return
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const dialog = dialogRef.current
+    const fallback = fallbackRef?.current
     if (dialog) tabStops(dialog)[0]?.focus()
 
     function onKeyDown(e: KeyboardEvent) {
@@ -74,9 +75,14 @@ export function useDialogFocus<T extends HTMLElement>(onClose: () => void, activ
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      trigger?.focus()
+      // El disparador puede desaparecer tras resolver un elemento del listado.
+      if (trigger?.isConnected && trigger !== document.body && !trigger.matches(':disabled') && isVisible(trigger)) {
+        trigger.focus()
+      } else if (fallback?.isConnected && isVisible(fallback)) {
+        fallback.focus()
+      }
     }
-  }, [active])
+  }, [active, fallbackRef])
 
   return dialogRef
 }
