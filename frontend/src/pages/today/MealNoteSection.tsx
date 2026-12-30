@@ -76,6 +76,7 @@ export const MealNoteSection = memo(function MealNoteSection({
   const deleteRef = useRef<HTMLButtonElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
   const understoodRef = useRef<HTMLHeadingElement>(null)
+  const understoodToggleRef = useRef<HTMLButtonElement>(null)
   const editRef = useRef<HTMLButtonElement>(null)
   const pendingFocus = useRef<'confirmar' | 'borrar' | 'textarea' | 'understood' | 'editar' | null>(null)
 
@@ -335,20 +336,20 @@ export const MealNoteSection = memo(function MealNoteSection({
       <FlexibleQuestions items={items} token={token} date={date} onSaved={result => onItemPatched(meal.id!, result)} />
       {items.filter(item => item.origin === ItemOrigin.UNKNOWN).map(item => <div className="pregunta" key={item.id}>
         <span>No reconocí <strong>«{item.originalText || item.food}»</strong></span>
-        <button type="button" className="nota-mini" onClick={() => { setResolveTarget(item); setDetailOpen(true) }}>Decime qué es</button>
+        <button type="button" className="nota-mini" onClick={event => { event.currentTarget.focus(); setResolveTarget(item); setDetailOpen(true) }}>Decime qué es</button>
       </div>)}
       {(hasNote || items.length > 0) && (
         <>
           <div className="fila-links">
           {hasNote && !editing && <button type="button" className="nota-link" ref={editRef} onClick={() => { setEditing(true); pendingFocus.current = 'textarea' }}>Editar</button>}
-          <button type="button" className="nota-link" aria-haspopup="dialog"
+          <button type="button" className="nota-link" ref={understoodToggleRef} aria-haspopup="dialog"
             aria-expanded={detailOpen} aria-controls={`entendido-dialog-${meal.id}`}
             onClick={event => { event.currentTarget.focus(); setResolveTarget(null); setDetailOpen(true) }}>
             Así lo entendí
           </button>
           </div>
           <UnderstoodSheet open={detailOpen} onClose={() => { setDetailOpen(false); setResolveTarget(null) }}
-            selected={resolveTarget} onSelect={setResolveTarget} headingRef={understoodRef} mealId={meal.id} items={items} token={token} date={date} groups={groupsMap}
+            selected={resolveTarget} onSelect={setResolveTarget} headingRef={understoodRef} fallbackRef={understoodToggleRef} mealId={meal.id} items={items} token={token} date={date} groups={groupsMap}
             onPatched={result => onItemPatched(meal.id!, result)}>
             <UnderstoodItems meal={meal} items={items} date={date} token={token}
               groupsMap={groupsMap} detailOpen={detailOpen} feedback={feedback}
