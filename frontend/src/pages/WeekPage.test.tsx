@@ -241,13 +241,15 @@ test('el resumen cuenta cuatro comidas con porciones hasta hoy, sin Extra ni dí
   expect(screen.getByRole('button', { name: /lunes.*0 de 4 comidas/ })).toBeInTheDocument()
   const card = screen.getByRole('region', { name: 'Tarjeta de la semana' })
   expect(card.querySelectorAll('.meal-crumb--dash')).toHaveLength(3)
+  expect(screen.getByText('No toca ese día')).toBeVisible()
   expect(card.querySelectorAll('.semana-tarjeta__habito')).toHaveLength(1)
   const detail = container.querySelector('article')!
   expect(within(detail).getByText('Pan y café')).toBeInTheDocument()
   expect(within(detail).getByText('Faltó algo')).toBeInTheDocument()
   expect(within(detail).getByText('De más')).toBeInTheDocument()
   expect(within(detail).getByText('Por confirmar')).toBeInTheDocument()
-  expect(within(detail).getAllByText('Sin anotar', { selector: '.status-chip' })).toHaveLength(2)
+  expect(within(detail).getAllByText('Sin anotar', { selector: '.status-chip' })).toHaveLength(1)
+  expect(within(detail).getByText('Opcional', { selector: '.status-chip' })).toBeVisible()
   expect(within(detail).getByRole('group', { name: /Agua: 500 ml/ })).toBeInTheDocument()
   expect(within(detail).queryByText('Flexibles')).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Ir a Hoy' })).toHaveAttribute('href', '/hoy?fecha=2026-10-26')
@@ -474,4 +476,30 @@ test.each(['loading', 'error'] as const)('la navegación durante %s no avanza al
   expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-10-26')
   if (status === 'error') fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
   expect(retry).toHaveBeenCalledTimes(status === 'error' ? 1 : 0)
+})
+
+
+test('una comida opcional anotada conserva su estado real y no se convierte en pendiente', () => {
+  const base = defaultUseWeek('tok', 'user@miga.uy', '2026-10-26')
+  const day = { ...base.data!.days[0], meals: [
+    { mealId: 1, name: 'Desayuno', planned: true, status: 'SIN_ANOTAR' as const, noteText: null },
+    { mealId: 2, name: 'Extra', planned: false, status: 'REGISTRADA' as const, noteText: 'Mate' },
+  ] }
+  vi.mocked(useWeek).mockReturnValue({ ...base, data: { ...base.data!, days: [day] } })
+  const { container } = render(<WeekPage />)
+  expect(container.querySelector('.semana-resumen__num')).toHaveTextContent('0 de 1')
+  expect(screen.getByText('Mate')).toBeVisible()
+  expect(screen.getByText('Anotada', { selector: '.status-chip' })).toBeVisible()
+  expect(screen.queryByText('Opcional')).not.toBeInTheDocument()
+  expect(screen.queryByText('No toca ese día')).not.toBeInTheDocument()
+})
+
+test('explica el guion si un hábito no correspondía a un día de la semana', () => {
+  const base = defaultUseWeek('tok', 'user@miga.uy', '2026-10-26')
+  const day = base.data!.days[0]
+  vi.mocked(useWeek).mockReturnValue({ ...base, data: { ...base.data!, days: [
+    day, { ...day, date: '2026-10-27', habitIds: [], habitLogs: [] },
+  ] } })
+  render(<WeekPage />)
+  expect(screen.getByText('No toca ese día')).toBeVisible()
 })

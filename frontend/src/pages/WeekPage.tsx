@@ -174,7 +174,7 @@ export function DayDetail({ day, week, todayISO, openDay }: DayDetailProps) {
             return (
               <li key={meal.mealId} className="semana-comida">
                 <span className="semana-comida__nombre">{meal.name}</span>
-                <span className={`semana-comida__estado semana-comida__estado--${status.crumb}`}><StatusChip status={meal.status} /></span>
+                <span className={`semana-comida__estado semana-comida__estado--${status.crumb}`}><StatusChip status={meal.status} planned={meal.planned} /></span>
                 {meal.noteText && <p className="semana-comida__nota">{meal.noteText}</p>}
               </li>
             )
@@ -214,7 +214,14 @@ export function WeekCard({ week, todayISO, selected, onSelect }: {
   const habits = [...new Map(week.days.flatMap(day => dayHabits(week, day)).map(h => [h.uid ?? String(h.id), h])).values()]
   const columns = week.days.length
   const selectedIndex = week.days.findIndex(day => day.date === selected)
-  const hasNonApplicableMeals = week.days.some(day => names.some(name => !(day.meals ?? []).some(m => m.name === name)))
+  const hasNonApplicableCells = week.days.some(day => {
+    const meals = day.meals ?? []
+    const applicableHabits = dayHabits(week, day)
+    return names.some(name => {
+      const meal = meals.find(m => m.name === name)
+      return !meal || mealAspect(meal.status, { planned: meal.planned, future: day.date > todayISO, week: true }) === 'dash'
+    }) || habits.some(habit => !applicableHabits.some(h => (h.uid ?? String(h.id)) === (habit.uid ?? String(habit.id))))
+  })
   return (
     <>
       <section className="semana-tarjeta" aria-label="Tarjeta de la semana">
@@ -278,7 +285,7 @@ export function WeekCard({ week, todayISO, selected, onSelect }: {
         <li><Miga aspect="noted" className="semana-miga semana-miga--noted" />Anotada</li>
         <li><Miga aspect="empty" className="semana-miga semana-miga--empty" />Sin anotar</li>
         <li><Miga aspect="future" className="semana-miga semana-miga--futuro" />Todavía no</li>
-        {hasNonApplicableMeals && <li><Miga aspect="dash" className="semana-miga semana-miga--no-aplica" />No toca ese día</li>}
+        {hasNonApplicableCells && <li><Miga aspect="dash" className="semana-miga semana-miga--no-aplica" />No toca ese día</li>}
       </ul>
     </>
   )
