@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import './BottomSheet.css'
 
-export default function BottomSheet({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export default function BottomSheet({ title, children, onClose, fallbackRef }: { title: string; children: ReactNode; onClose: () => void; fallbackRef?: React.RefObject<HTMLElement | null> }) {
   const titleId = useId()
-  const ref = useDialogFocus<HTMLDivElement>(onClose)
+  const ref = useDialogFocus<HTMLDivElement>(onClose, true, fallbackRef)
   return createPortal(
     <div className="bottom-sheet-overlay" onClick={event => { if (event.target === event.currentTarget) onClose() }}>
       <div className="bottom-sheet" ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}>

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { DemoPerson } from '../../api/professionalDemo'
 import { DEMO_GROUPS } from '../../api/professionalDemo'
@@ -36,8 +36,19 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
   const [open,setOpen]=useState(false)
   const [drafts,setDrafts]=useState<Record<string,string>>({})
   const noteRef=useRef<HTMLTextAreaElement>(null)
+  const editRef=useRef<HTMLButtonElement>(null)
+  const pendingFocus=useRef<{key:string;target:'editor'|'edit'}|null>(null)
   const draftKey=`${dayAgo}-${mealIndex}`
   const draft=drafts[draftKey]??null
+  useLayoutEffect(()=>{
+    const pending=pendingFocus.current
+    if(!pending)return
+    pendingFocus.current=null
+    if(screen==='today'&&pending.key===draftKey){
+      if(pending.target==='editor')noteRef.current?.focus()
+      else editRef.current?.focus()
+    }
+  })
   function setDraft(text:string|null){
     setDrafts(current=>{
       if(text!==null)return {...current,[draftKey]:text}
@@ -89,17 +100,24 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
             {activeRecord&&draft===null?<><p className="comida__texto">{activeRecord.noteText}</p>{activeRecord.items.length===0&&<p className="accreditation-muted">Anotación guardada, sin alimentos confirmados.</p>}<ul className="dif">
               {DEMO_GROUPS.map(g=>{const delta=Math.round(10*((activeRecord.items.filter(i=>i.group===g).reduce((s,i)=>s+(i.portions??0),0))-(active.portions.find(p=>p.group===g)?.portions??0)))/10
                 return delta!==0&&activeRecord.items.length>0?<li key={g}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(g)].token})`}}/>{portionDifferenceText(Math.abs(delta),g,delta>0)}</li>:null})}
-              </ul><div className="fila-links"><button type="button" className="nota-link" onClick={()=>setDraft(activeRecord.noteText??'')}>Editar</button><button type="button" className="nota-link" onClick={()=>setOpen(true)}>Así lo entendí</button></div>
+              </ul><div className="fila-links"><button type="button" className="nota-link" ref={editRef} onClick={()=>{pendingFocus.current={key:draftKey,target:'editor'};setDraft(activeRecord.noteText??'')}}>Editar</button><button type="button" className="nota-link" onClick={()=>setOpen(true)}>Así lo entendí</button></div>
             </>:<><label htmlFor="demo-note" className="nota-label">¿Qué comiste?</label><textarea ref={noteRef} id="demo-note" className="nota-textarea" maxLength={400} rows={3} disabled={busy} value={draft??''} onChange={e=>setDraft(e.target.value)} placeholder="Anotá lo que comiste…"/>
               <div className="nota-acciones"><button type="button" className="nota-btn-guardar" disabled={busy||!draft?.trim()} onClick={async()=>{
                 if(!draft?.trim())return
+                const editor=noteRef.current
                 const existing=person.records.find(r=>r.dayAgo===dayAgo&&r.mealIndex===mealIndex)
                 const note=draft.trim()
                 // La demo no interpreta texto: no atribuir al texto nuevo los alimentos del anterior.
                 const items=existing?.note===note?existing.items:[]
                 const saved=await save({...person,records:[...person.records.filter(r=>r!==existing),{dayAgo,mealIndex,note,items}]})
-                if(saved)setDraft(null)
-              }}>Guardar</button>{draft!==null&&<button type="button" className="nota-btn-cancelar" disabled={busy} onClick={()=>{setDraft(null);if(!activeRecord)noteRef.current?.focus()}}>{activeRecord?'Cancelar':'Descartar borrador'}</button>}</div>
+                if(saved){
+                  const active=document.activeElement
+                  if(editor&&editor===noteRef.current&&(active===document.body||active===editor||
+                    (active instanceof HTMLElement&&active.classList.contains('nota-btn-guardar')&&editor.closest('.nota-body')?.contains(active))))
+                    pendingFocus.current={key:draftKey,target:'edit'}
+                  setDraft(null)
+                }
+              }}>Guardar</button>{draft!==null&&<button type="button" className="nota-btn-cancelar" disabled={busy} onClick={()=>{pendingFocus.current={key:draftKey,target:activeRecord?'edit':'editor'};setDraft(null)}}>{activeRecord?'Cancelar':'Descartar borrador'}</button>}</div>
               <p className="accreditation-muted">La demo no interpreta el texto. Ajustá los alimentos en el editor.</p></>}
           </div>
         </section>

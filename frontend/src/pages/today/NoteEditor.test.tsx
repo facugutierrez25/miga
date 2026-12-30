@@ -50,6 +50,7 @@ test('el botón guardar envía la nota al backend', async () => {
   fireEvent.change(screen.getByRole('textbox', { name: '¿Qué comiste?' }), { target: { value: 'leche' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   await waitFor(() => expect(mockSaveNote).toHaveBeenCalledWith('tok', expect.any(String), 1, 'leche', null))
+  expect(await screen.findByRole('button', { name: 'Editar' })).toHaveFocus()
 })
 
 test('lo de siempre guarda en un toque, bloquea doble envío y permite editar después', async () => {
@@ -70,7 +71,10 @@ test('lo de siempre guarda en un toque, bloquea doble envío y permite editar de
   expect(mockSaveNote).toHaveBeenCalledTimes(1)
   expect(mockSaveNote).toHaveBeenCalledWith('tok', expect.any(String), 1, 'leche con pan', null)
   finish({ status: 'REGISTRADA' as const, noteId: 1, version: 1, text: 'leche con pan', date: emptyDay.date, mealId: 1, items: [], entries: [], comparison: [] })
-  fireEvent.click(await screen.findByRole('button', { name: 'Editar' }))
+  const edit = await screen.findByRole('button', { name: 'Editar' })
+  expect(edit).toHaveFocus()
+  fireEvent.click(edit)
+  expect(screen.getByRole('textbox', { name: '¿Qué comiste?' })).toHaveFocus()
   await screen.findByRole('button', { name: 'Guardar cambios' })
   fireEvent.change(screen.getByRole('textbox', { name: '¿Qué comiste?' }), { target: { value: 'otra nota' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -274,4 +278,22 @@ test('ajustar una comida habitual rellena y enfoca el borrador sin guardarlo has
   fireEvent.change(draft, { target: { value: 'mate con pan' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   await waitFor(() => expect(mockSaveNote).toHaveBeenCalledExactlyOnceWith('tok', expect.any(String), 1, 'mate con pan', null))
+})
+
+
+test('no mueve el foco si se fue a otra acción mientras se guardaba', async () => {
+  mockGetMyPlan.mockResolvedValue(planWithMeal)
+  let finish!: (value: recordsApi.NoteInterpretationDto) => void
+  mockSaveNote.mockReturnValue(new Promise(resolve => { finish = resolve }))
+  renderToday()
+  await openNote()
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mate' } })
+  const save = screen.getByRole('button', { name: 'Guardar' })
+  save.focus()
+  fireEvent.click(save)
+  const previous = screen.getAllByRole('button', { name: 'Día anterior' })[0]
+  previous.focus()
+  await act(async () => finish({ status: 'REGISTRADA', noteId: 1, version: 1, text: 'mate', date: emptyDay.date, mealId: 1, items: [], entries: [], comparison: [] }))
+  expect(await screen.findByRole('button', { name: 'Editar' })).toBeVisible()
+  expect(previous).toHaveFocus()
 })
