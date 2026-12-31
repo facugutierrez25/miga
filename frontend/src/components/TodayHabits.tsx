@@ -82,12 +82,6 @@ export default function TodayHabits({ date, revision }: { date: string; revision
   const { token, email } = useAuth()
   const { data: week, setData, status, retry } = useWeek(token, email, date)
   const previousRevision = useRef(revision)
-  useEffect(() => {
-    if (previousRevision.current !== revision) {
-      previousRevision.current = revision
-      retry()
-    }
-  }, [revision, retry])
   const day = week?.days.find(d => d.date === date)
   const habits = week?.habits.filter(h => !h.countsFlexibleMeals && (!day?.habitIds || day.habitIds.includes(h.id))) ?? []
   function onLogUpdated(log: Awaited<ReturnType<typeof logHabit>>) {
@@ -96,10 +90,19 @@ export default function TodayHabits({ date, revision }: { date: string; revision
   const [habitError, setHabitError] = useState('')
   const [savingHabit, setSavingHabit] = useState<number | null>(null)
   const habitPending = useRef(false)
+  // La recarga por una anotación puede solaparse con el registro de un hábito.
+  // Esperá la escritura para leer el estado definitivo y no pisar el valor optimista.
+  useEffect(() => {
+    if (savingHabit === null && previousRevision.current !== revision) {
+      previousRevision.current = revision
+      retry()
+    }
+  }, [revision, retry, savingHabit])
+
   const logMap = new Map((day?.habitLogs ?? []).map(l => [l.habitId, l]))
 
   async function setHabit(habit: HabitDto, newVal: number) {
-    if (habitPending.current) return
+    if (habitPending.current || status === 'loading') return
     habitPending.current = true
     const previous = day?.habitLogs ?? []
     onLogUpdated({ habitId: habit.id, date, value: newVal })
@@ -127,7 +130,7 @@ export default function TodayHabits({ date, revision }: { date: string; revision
           <ul className="hoy-habitos__lista">
             {habits.map(h => <li key={h.id}>
               <HabitCrumbs habit={h} value={logMap.get(h.id)?.value ?? 0} date={date}
-                disabled={savingHabit !== null} onChange={value => void setHabit(h, value)} />
+                disabled={savingHabit !== null || status === 'loading'} onChange={value => void setHabit(h, value)} />
             </li>)}
           </ul>
         </div>

@@ -372,7 +372,9 @@ export default function WeekPage() {
   const { token, email } = useAuth()
   const [view, setView] = useState<'day' | 'sheet'>('day')
   const [exportOpen, setExportOpen] = useState(() => new URLSearchParams(window.location.search).get('exportar') === '1')
-  const [exportError, setExportError] = useState('')
+  const [exportErrorWeek, setExportErrorWeek] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const exportPending = useRef(false)
   const today = toISO(useNow())
   const currentMonday = mondayOf(today)
   const [refDate, setRefDate] = useState(() => currentMonday)
@@ -385,11 +387,17 @@ export default function WeekPage() {
   const [selection, setSelection] = useState<{ weekStart: string; date: string } | null>(null)
 
   async function download(format: 'xlsx' | 'pdf') {
-    if (!token || !week) return
+    if (!token || !week || exportPending.current) return
+    exportPending.current = true
+    setExporting(true)
     setExportOpen(false)
-    setExportError('')
+    setExportErrorWeek(null)
     try { await exportWeek(token, week.weekStart, format) }
-    catch { setExportError('No se pudo exportar la semana. Probá de nuevo.') }
+    catch { setExportErrorWeek(week.weekStart) }
+    finally {
+      exportPending.current = false
+      setExporting(false)
+    }
   }
 
   const isCurrentWeek = week ? week.weekStart <= today && today <= week.weekEnd : false
@@ -411,9 +419,10 @@ export default function WeekPage() {
         <div className="semana-header__titulo">
           <h1 className="semana-title" tabIndex={-1}>Semana</h1>
           {week && token && (
-            <button type="button" className="semana-exportar" onClick={() => setExportOpen(true)}>
+            <button type="button" className="semana-exportar" aria-disabled={exporting} aria-busy={exporting}
+              onClick={() => { if (!exportPending.current) setExportOpen(true) }}>
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              Exportar
+              {exporting ? 'Exportando…' : 'Exportar'}
             </button>
           )}
         </div>
@@ -440,7 +449,7 @@ export default function WeekPage() {
       </div>
 
       <div className="semana-body">
-        {exportError && <p className="semana-error" role="alert">{exportError}</p>}
+        {exportErrorWeek && exportErrorWeek === week?.weekStart && <p className="semana-error" role="alert">No se pudo exportar la semana. Probá de nuevo.</p>}
         {loading && <LoadingSkeleton label="Cargando…">
           <Skeleton />
           <div className="loading-skeleton__strip">{Array.from({ length: 7 }, (_, i) => <Skeleton key={i} shape="block" />)}</div>
