@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { register } from '../api/users'
 import Brand from '../components/Brand'
@@ -21,6 +21,7 @@ export default function RegisterPage() {
   const [confirmError, setConfirmError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const pending = useRef(false)
 
   function validateEmail(v: string) {
     if (!v) return 'El email es obligatorio.'
@@ -42,6 +43,7 @@ export default function RegisterPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (pending.current) return
     const eErr = validateEmail(email)
     const pErr = validatePassword(password)
     const cErr = validateConfirm(confirm)
@@ -50,6 +52,7 @@ export default function RegisterPage() {
     setConfirmError(cErr)
     if (eErr || pErr || cErr) return
 
+    pending.current = true
     setError(null)
     setLoading(true)
     try {
@@ -58,6 +61,7 @@ export default function RegisterPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta. Intentá de nuevo.')
     } finally {
+      pending.current = false
       setLoading(false)
     }
   }
@@ -67,7 +71,7 @@ export default function RegisterPage() {
       <div className="register-card">
         <div className="register-brand"><Brand size={30}/></div>
         <h1 className="register-title">Crear cuenta</h1>
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit} noValidate aria-busy={loading}>
           <div className="register-field">
             <label htmlFor="email">Email</label>
             <input
@@ -78,6 +82,7 @@ export default function RegisterPage() {
               onBlur={e => setEmailError(validateEmail(e.target.value))}
               required
               autoComplete="email"
+              disabled={loading}
               aria-invalid={!!emailError}
               aria-describedby={emailError ? 'email-error' : undefined}
             />
@@ -95,6 +100,7 @@ export default function RegisterPage() {
                 onBlur={e => setPasswordError(validatePassword(e.target.value))}
                 required
                 autoComplete="new-password"
+                disabled={loading}
                 aria-invalid={!!passwordError}
                 aria-describedby={passwordError ? 'password-error' : 'password-hint'}
               />
@@ -135,6 +141,7 @@ export default function RegisterPage() {
                 onBlur={e => setConfirmError(validateConfirm(e.target.value))}
                 required
                 autoComplete="new-password"
+                disabled={loading}
                 aria-invalid={!!confirmError}
                 aria-describedby={confirmError ? 'confirm-error' : undefined}
               />
