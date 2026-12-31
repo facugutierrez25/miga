@@ -18,7 +18,12 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(classes = MigaApplication.class, properties = "app.email-outbox.poll-interval-ms=3600000")
+// El worker procesa la cola completa: usar un PostgreSQL descartable propio para
+// que los trabajos pendientes de otros tests no alteren los envíos ni sus métricas.
+@SpringBootTest(classes = MigaApplication.class, properties = {
+    "app.email-outbox.poll-interval-ms=3600000",
+    "spring.datasource.url=jdbc:tc:postgresql:17-alpine:///miga_email_outbox_worker"
+})
 @ActiveProfiles("test")
 class EmailOutboxWorkerIntegrationTest {
 
