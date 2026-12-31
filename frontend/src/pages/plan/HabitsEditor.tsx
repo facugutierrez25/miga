@@ -128,7 +128,7 @@ function HabitForm({
     <form className="rules-form" onSubmit={handleSubmit} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); cancel() } }}>
       {error && <div role="alert" className="plan-error">
         <p>{error.message}</p>
-        {conflict && <button type="button" onClick={onReload}>Recargar</button>}
+        {conflict && <button type="button" onClick={onReload}>{draft.dirty ? 'Descartar y recargar' : 'Recargar'}</button>}
       </div>}
       <fieldset className="rules-editor" disabled={disabled}>
       {automatic && <p>Se cuenta sola con las comidas que marcás como flexibles. Solo se cambia la meta.</p>}
