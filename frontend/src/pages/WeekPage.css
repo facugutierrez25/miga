@@ -318,8 +318,9 @@
   height: 18px;
 }
 
-.semana-exportar:hover { background: var(--surface-2); }
-.semana-exportar:active,
+.semana-exportar[aria-disabled="true"] { cursor: wait; color: var(--text-secondary); }
+.semana-exportar:not([aria-disabled="true"]):hover { background: var(--surface-2); }
+.semana-exportar:not([aria-disabled="true"]):active,
 .semana-dialog__principal:active,
 .semana-dialog__secundario:active { scale: 0.96; }
 

@@ -1,4 +1,4 @@
-import { render as renderBase, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render as renderBase, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
@@ -175,6 +175,52 @@ test('PDF muestra un error y permite volver a intentar la descarga', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
   fireEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }))
   await waitFor(() => expect(exportWeek).toHaveBeenCalledTimes(2))
+})
+
+test('una descarga pendiente mantiene un aviso y evita pedir otro archivo hasta terminar', async () => {
+  let finish!: () => void
+  const exportWeek = vi.spyOn(api, 'exportWeek').mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve })).mockResolvedValue()
+  render(<WeekPage />)
+  const trigger = screen.getByRole('button', { name: 'Exportar' })
+  trigger.focus()
+  fireEvent.click(trigger)
+  fireEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(trigger).toHaveAccessibleName('Exportando…')
+  expect(trigger).toHaveAttribute('aria-disabled', 'true')
+  await waitFor(() => expect(trigger).toHaveFocus())
+  fireEvent.click(trigger)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(exportWeek).toHaveBeenCalledTimes(1)
+  await act(async () => finish())
+  expect(trigger).toHaveAccessibleName('Exportar')
+  expect(trigger).not.toHaveAttribute('aria-disabled', 'true')
+  fireEvent.click(trigger)
+  fireEvent.click(screen.getByRole('button', { name: 'Descargar planilla de Excel' }))
+  await waitFor(() => expect(exportWeek).toHaveBeenLastCalledWith('tok', '2026-10-26', 'xlsx'))
+})
+
+test('un error tardío de exportación corresponde a la semana que se pidió, no a la visible después', async () => {
+  const base = defaultUseWeek('tok', 'user@miga.uy', '2026-10-26')
+  vi.mocked(useWeek).mockImplementation((_token, _email, date) => ({
+    ...base, data: date === '2026-10-19'
+      ? { ...base.data!, weekStart: '2026-10-19', weekEnd: '2026-10-25', days: [{ ...base.data!.days[0], date: '2026-10-19' }] }
+      : base.data,
+  }))
+  let fail!: (error: Error) => void
+  const exportWeek = vi.spyOn(api, 'exportWeek').mockReturnValueOnce(new Promise<void>((_resolve, reject) => { fail = reject })).mockResolvedValue()
+  render(<WeekPage />)
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Semana anterior' }))
+  await act(async () => fail(new Error('offline')))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('No se pudo exportar')
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }))
+  await waitFor(() => expect(exportWeek).toHaveBeenCalledTimes(2))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 function renderProgress(habit: Partial<api.HabitDto>, values: number[]) {
