@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { login, resendVerification, getMe } from '../api/users'
 import { useAuth } from '../auth/authTypes'
@@ -19,10 +19,12 @@ export default function LoginPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [notVerified, setNotVerified] = useState(false)
+  const [notVerifiedEmail, setNotVerifiedEmail] = useState<string | null>(null)
   const [resendDone, setResendDone] = useState(false)
   const [resending, setResending] = useState(false)
   const [resendError, setResendError] = useState('')
+  const pending = useRef(false)
+  const busy = loading || resending
 
   function validateEmail(v: string) {
     if (!v) return 'El email es obligatorio.'
@@ -37,15 +39,18 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (pending.current) return
     const eErr = validateEmail(email)
     const pErr = validatePassword(password)
     setEmailError(eErr)
     setPasswordError(pErr)
     if (eErr || pErr) return
 
+    pending.current = true
     setError(null)
-    setNotVerified(false)
+    setNotVerifiedEmail(null)
     setResendDone(false)
+    setResendError('')
     setLoading(true)
     try {
       const token = await login(email, password)
@@ -54,24 +59,28 @@ export default function LoginPage() {
       navigate(profile.firstName ? '/hoy' : '/onboarding')
     } catch (err) {
       if (err instanceof Error && err.message === 'EMAIL_NOT_VERIFIED') {
-        setNotVerified(true)
+        setNotVerifiedEmail(email)
       } else {
         setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión. Intentá de nuevo.')
       }
     } finally {
+      pending.current = false
       setLoading(false)
     }
   }
 
   async function handleResend() {
+    if (pending.current || resendDone || !notVerifiedEmail || notVerifiedEmail !== email) return
+    pending.current = true
     setResending(true)
     setResendError('')
     try {
-      await resendVerification(email)
+      await resendVerification(notVerifiedEmail)
       setResendDone(true)
     } catch {
       setResendError('No se pudo reenviar el link. Probá de nuevo.')
     } finally {
+      pending.current = false
       setResending(false)
     }
   }
@@ -81,17 +90,24 @@ export default function LoginPage() {
       <div className="register-card">
         <div className="register-brand"><Brand size={30}/></div>
         <h1 className="register-title">Iniciar sesión</h1>
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit} noValidate aria-busy={busy}>
           <div className="register-field">
             <label htmlFor="email">Email</label>
             <input
               id="email"
               type="email"
               value={email}
-              onChange={e => { setEmail(e.target.value); if (emailError) setEmailError(validateEmail(e.target.value)) }}
+              onChange={e => {
+                setEmail(e.target.value)
+                setNotVerifiedEmail(null)
+                setResendDone(false)
+                setResendError('')
+                if (emailError) setEmailError(validateEmail(e.target.value))
+              }}
               onBlur={e => setEmailError(validateEmail(e.target.value))}
               required
               autoComplete="email"
+              disabled={busy}
               aria-invalid={!!emailError}
               aria-describedby={emailError ? 'email-error' : undefined}
             />
@@ -109,6 +125,7 @@ export default function LoginPage() {
                 onBlur={e => setPasswordError(validatePassword(e.target.value))}
                 required
                 autoComplete="current-password"
+                disabled={busy}
                 aria-invalid={!!passwordError}
                 aria-describedby={passwordError ? 'password-error' : undefined}
               />
@@ -140,12 +157,12 @@ export default function LoginPage() {
           )}
           {error && <p role="alert" className="register-error">{error}</p>}
 
-          <button type="submit" disabled={loading} className="register-submit">
+          <button type="submit" disabled={busy} className="register-submit">
             {loading ? 'Ingresando…' : 'Iniciar sesión'}
           </button>
         </form>
 
-        {notVerified && (
+        {notVerifiedEmail === email && notVerifiedEmail !== null && (
           <div className="login-unverified">
             <p role="alert" className="login-unverified__msg">
               Verificá tu email antes de ingresar.

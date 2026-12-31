@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
@@ -82,4 +82,33 @@ describe('RegisterPage', () => {
 
     expect(screen.getByRole('button', { name: 'Registrando…' })).toBeDisabled()
   })
+})
+
+it('no permite duplicar un registro pendiente y recupera los datos si falla', async () => {
+  let reject!: (error: Error) => void
+  const request = vi.spyOn(usersApi, 'register').mockImplementationOnce(() => new Promise((_, r) => { reject = r }))
+    .mockResolvedValueOnce(undefined)
+  renderPage()
+  const email = screen.getByLabelText('Email')
+  const password = screen.getByLabelText('Contraseña')
+  const repeat = screen.getByLabelText('Repetir contraseña')
+  fireEvent.change(email, { target: { value: 'uno@example.test' } })
+  fireEvent.change(password, { target: { value: 'Segura1234!' } })
+  fireEvent.change(repeat, { target: { value: 'Segura1234!' } })
+  const form = email.closest('form')!
+  fireEvent.submit(form)
+  fireEvent.submit(form)
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(form).toHaveAttribute('aria-busy', 'true')
+  expect(email).toBeDisabled()
+  expect(password).toBeDisabled()
+  expect(repeat).toBeDisabled()
+  reject(new Error('Sin conexión'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión')
+  expect(email).toHaveValue('uno@example.test')
+  expect(password).toHaveValue('Segura1234!')
+  expect(repeat).toHaveValue('Segura1234!')
+  expect(email).not.toBeDisabled()
+  fireEvent.submit(form)
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2))
 })

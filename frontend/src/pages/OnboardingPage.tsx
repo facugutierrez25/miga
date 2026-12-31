@@ -39,7 +39,7 @@ function Step0({
   loading: boolean; error: string | null
 }) {
   return (
-    <form className="ob-step" onSubmit={onNext} noValidate>
+    <form className="ob-step" onSubmit={onNext} noValidate aria-busy={loading}>
       <div className="ob-step__content">
         <h1 className="ob-step__title" tabIndex={-1}>¿Cómo te llamás?</h1>
         <p className="ob-step__example">
@@ -53,6 +53,7 @@ function Step0({
             value={firstName}
             onChange={e => setFirstName(e.target.value)}
             autoComplete="given-name"
+            disabled={loading}
             required
           />
         </div>
@@ -64,6 +65,7 @@ function Step0({
             value={lastName}
             onChange={e => setLastName(e.target.value)}
             autoComplete="family-name"
+            disabled={loading}
           />
         </div>
         <div className="register-field">
@@ -74,6 +76,7 @@ function Step0({
             value={birthDate}
             onChange={e => setBirthDate(e.target.value)}
             autoComplete="bday"
+            disabled={loading}
           />
         </div>
         {error && <p className="register-error" role="alert">{error}</p>}
@@ -231,6 +234,7 @@ export default function OnboardingPage() {
   const [lastName, setLastName] = useState('')
   const [birthDate, setBirthDate] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
+  const profilePending = useRef(false)
   const [profileError, setProfileError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -255,7 +259,8 @@ export default function OnboardingPage() {
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault()
-    if (!firstName.trim() || !auth.token) return
+    if (profilePending.current || !firstName.trim() || !auth.token) return
+    profilePending.current = true
     setSavingProfile(true)
     setProfileError(null)
     try {
@@ -269,6 +274,7 @@ export default function OnboardingPage() {
     } catch {
       setProfileError('No se pudo guardar. Intentá de nuevo.')
     } finally {
+      profilePending.current = false
       setSavingProfile(false)
     }
   }

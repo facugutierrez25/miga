@@ -1,11 +1,14 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import OnboardingPage from './OnboardingPage'
+import { updateMe, type UserProfile } from '../api/users'
 
-const profile = vi.hoisted(() => ({ firstName: 'Ana' as string | null }))
-vi.mock('../auth/authTypes', () => ({ useAuth: () => ({ firstName: profile.firstName, token: 'token' }) }))
-afterEach(() => { profile.firstName = 'Ana' })
+vi.mock('../api/users')
+
+const profile = vi.hoisted(() => ({ firstName: 'Ana' as string | null, setFirstName: vi.fn() }))
+vi.mock('../auth/authTypes', () => ({ useAuth: () => ({ firstName: profile.firstName, token: 'token', setFirstName: profile.setFirstName }) }))
+afterEach(() => { profile.firstName = 'Ana'; vi.clearAllMocks() })
 
 test('explica el uso del nombre sin prometer que nunca se comparte', () => {
   profile.firstName = null
@@ -85,4 +88,51 @@ test('permite abrir el importador sin transportar contenido en el historial', ()
   </Routes></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: 'Importar plan desde PDF o texto' }))
   expect(screen.getByText('{"importPlan":true}')).toBeVisible()
+})
+
+const savedProfile: UserProfile = { email: 'ana@example.test', firstName: 'Ana', lastName: 'Ejemplo', birthDate: null }
+
+test('bloquea edición y envíos repetidos mientras guarda el perfil', async () => {
+  profile.firstName = null
+  let finish!: () => void
+  vi.mocked(updateMe).mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve(savedProfile)
+  }))
+  render(<MemoryRouter><OnboardingPage /></MemoryRouter>)
+  const name = screen.getByLabelText(/Nombre/)
+  const surname = screen.getByLabelText('Apellido')
+  const birth = screen.getByLabelText('Fecha de nacimiento')
+  fireEvent.change(name, { target: { value: 'Ana' } })
+  fireEvent.change(surname, { target: { value: 'Ejemplo' } })
+  const form = name.closest('form')!
+  fireEvent.submit(form)
+  fireEvent.submit(form)
+  expect(updateMe).toHaveBeenCalledTimes(1)
+  expect(updateMe).toHaveBeenCalledWith('token', { firstName: 'Ana', lastName: 'Ejemplo', birthDate: undefined })
+  expect(name).toBeDisabled()
+  expect(surname).toBeDisabled()
+  expect(birth).toBeDisabled()
+  expect(form).toHaveAttribute('aria-busy', 'true')
+  finish()
+  expect(await screen.findByRole('heading', { name: 'Vamos a cargar tu plan juntos' })).toHaveFocus()
+  expect(profile.setFirstName).toHaveBeenCalledWith('Ana')
+})
+
+test('conserva los campos y habilita reintentar si no pudo guardar el perfil', async () => {
+  profile.firstName = null
+  vi.mocked(updateMe).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(savedProfile)
+  render(<MemoryRouter><OnboardingPage /></MemoryRouter>)
+  const name = screen.getByLabelText(/Nombre/)
+  const surname = screen.getByLabelText('Apellido')
+  fireEvent.change(name, { target: { value: 'Ana' } })
+  fireEvent.change(surname, { target: { value: 'Ejemplo' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar')
+  expect(name).toHaveValue('Ana')
+  expect(surname).toHaveValue('Ejemplo')
+  expect(name).not.toBeDisabled()
+  expect(surname).not.toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Vamos a cargar tu plan juntos' })).toBeVisible())
+  expect(updateMe).toHaveBeenCalledTimes(2)
 })
