@@ -85,7 +85,7 @@ test('las preguntas quedan en Hoy y los alimentos sin grupo se muestran en el po
   renderToday()
   expect(await screen.findByRole('button', { name: /^Así lo entendí/ })).toHaveAttribute('aria-expanded', 'false')
   expect(screen.getByText(/¿Comiste/)).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Sí' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Sí, comí Proteínas' })).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Más opciones de manzana' })).not.toBeInTheDocument()
   expect(screen.getAllByText('«algo raro»')[0]).toBeVisible()
   await openDetails()
