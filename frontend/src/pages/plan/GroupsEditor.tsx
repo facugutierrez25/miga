@@ -10,6 +10,7 @@ import * as api from '../../api/planRules'
 export interface EditorProps {
   token: string
   disabled?: boolean
+  dirty?: boolean
   plan: api.PlanRules
   onDirtyChange?: (dirty: boolean) => void
   mutate: (operation: () => Promise<api.PlanRules>) => Promise<api.PlanRules | null>
@@ -36,7 +37,7 @@ const KEYS = [
   'aceites_grasas',
   'dulces',
 ]
-export default function GroupsEditor({ token, plan, mutate, onDirtyChange, meals = [] }: EditorProps & { meals?: Pick<MealDto, 'portions'>[] }) {
+export default function GroupsEditor({ token, plan, mutate, onDirtyChange, dirty = false, meals = [] }: EditorProps & { meals?: Pick<MealDto, 'portions'>[] }) {
   const [ordering, setOrdering] = useState(false)
   const [editing, setEditing] = useState<api.PlanGroup | 'new' | null>(null)
   const groupTotals: Record<number, number> = {}
@@ -47,6 +48,7 @@ export default function GroupsEditor({ token, plan, mutate, onDirtyChange, meals
   }
   const groups = [...plan.grupos].sort((a, b) => a.displayOrder - b.displayOrder)
   async function move(index: number, delta: number) {
+    if (dirty) return
     const uids = groups.map((g) => g.uid)
     ;[uids[index], uids[index + delta]] = [uids[index + delta], uids[index]]
     const trigger = document.activeElement as HTMLElement
@@ -59,6 +61,7 @@ export default function GroupsEditor({ token, plan, mutate, onDirtyChange, meals
   }
   const { rememberTrigger, restoreFocus } = useEditorFocus()
   function openEditor(value: api.PlanGroup | 'new') {
+    if (dirty) return
     rememberTrigger()
     setEditing(value)
   }
@@ -83,13 +86,13 @@ export default function GroupsEditor({ token, plan, mutate, onDirtyChange, meals
   }
 
   return (
-    <section aria-label="Grupos" onKeyDown={e => { if (e.key === 'Escape') { closeEditor(); setOrdering(false) } }}>
-      <button type="button" aria-pressed={ordering} onClick={() => setOrdering(!ordering)}>{ordering ? 'Listo' : 'Ordenar'}</button>
+    <section aria-label="Grupos" onKeyDown={e => { if (e.key === 'Escape' && !dirty) { closeEditor(); setOrdering(false) } }}>
+      <button type="button" aria-pressed={ordering} disabled={dirty} onClick={() => setOrdering(!ordering)}>{ordering ? 'Listo' : 'Ordenar'}</button>
       {groups.length === 0 && <p>Todavía no tenés grupos. Tocá Agregar grupo.</p>}
       <ol className="rules-list">
         {groups.map((group, index) => (
           <li className="rules-card" key={group.uid}>
-            <button type="button" className="rules-item" data-group-uid={group.uid} aria-label={`Editar ${group.name}`} onClick={() => openEditor(group)}><strong>
+            <button type="button" className="rules-item" data-group-uid={group.uid} aria-label={`Editar ${group.name}`} disabled={dirty} onClick={() => openEditor(group)}><strong>
               <span className="rules-dot" style={{ background: groupColor(group, index) }} />
               {group.name}
             </strong>
@@ -105,7 +108,7 @@ export default function GroupsEditor({ token, plan, mutate, onDirtyChange, meals
               <button
                 type="button"
                 aria-label={`Subir ${group.name}`}
-                disabled={index === 0}
+                disabled={dirty || index === 0}
                 onClick={() => move(index, -1)}
                 className="rules-icon-button"
               >
@@ -122,7 +125,7 @@ export default function GroupsEditor({ token, plan, mutate, onDirtyChange, meals
               <button
                 type="button"
                 aria-label={`Bajar ${group.name}`}
-                disabled={index === groups.length - 1}
+                disabled={dirty || index === groups.length - 1}
                 onClick={() => move(index, 1)}
                 className="rules-icon-button"
               >
@@ -153,7 +156,7 @@ export default function GroupsEditor({ token, plan, mutate, onDirtyChange, meals
           </li>
         ))}
       </ol>
-      <button type="button" data-add-group onClick={() => openEditor('new')}>
+      <button type="button" data-add-group disabled={dirty} onClick={() => openEditor('new')}>
         Agregar grupo
       </button>
       {editing === 'new' && (
