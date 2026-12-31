@@ -152,6 +152,49 @@ test('muestra GROUP_IN_USE del backend', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Se usa en dos comidas.')
 })
 
+test('un error transitorio al guardar un grupo no ofrece perder el borrador al recargar', async () => {
+  vi.mocked(api.createGroup).mockRejectedValueOnce({ error: 'No se pudo guardar.' }).mockResolvedValue({
+    ...plan, planVersion: 4, grupos: [...groups, { ...groups[0], uid: 'new', name: 'Verduras' }],
+  })
+  await open()
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar grupo' }))
+  fireEvent.change(screen.getByLabelText('Nombre del grupo'), { target: { value: 'Verduras' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar grupo' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar.')
+  expect(screen.queryByRole('button', { name: 'Recargar' })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Nombre del grupo')).toHaveValue('Verduras')
+  expect(screen.getByRole('button', { name: 'Guardar grupo' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar grupo' }))
+  await screen.findByRole('button', { name: 'Editar Verduras' })
+  expect(api.getPlanRules).toHaveBeenCalledTimes(1)
+  expect(api.createGroup).toHaveBeenCalledTimes(2)
+  expect(api.createGroup).toHaveBeenLastCalledWith('tok', expect.objectContaining({ name: 'Verduras', planVersion: 3 }))
+})
+
+test('un fallo inicial de carga de reglas permite reintentar', async () => {
+  vi.mocked(api.getPlanRules).mockRejectedValueOnce({ error: 'No se pudo cargar.' }).mockResolvedValue(plan)
+  render(<PlanRulesSection token="tok" />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar.')
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar' }))
+  await screen.findByText('Proteínas')
+  expect(api.getPlanRules).toHaveBeenCalledTimes(2)
+})
+
+test('si el plan cambió mientras se editaba un grupo, recargar explicita el descarte', async () => {
+  vi.mocked(api.createGroup).mockRejectedValue({ code: 'VERSION_CONFLICT' })
+  await open()
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar grupo' }))
+  fireEvent.change(screen.getByLabelText('Nombre del grupo'), { target: { value: 'Verduras' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar grupo' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('El plan cambió en otra sesión.')
+  expect(screen.getByLabelText('Nombre del grupo')).toHaveValue('Verduras')
+  expect(screen.getByRole('button', { name: 'Guardar grupo' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar y recargar' }))
+  await screen.findByText('Proteínas')
+  expect(screen.queryByLabelText('Nombre del grupo')).not.toBeInTheDocument()
+  expect(api.getPlanRules).toHaveBeenCalledTimes(2)
+})
+
 test('conflicto bloquea cambios y permite recargar', async () => {
   vi.mocked(api.reorderGroups).mockRejectedValue({ code: 'VERSION_CONFLICT' })
 
@@ -569,10 +612,10 @@ test.each(['Recargar', 'Cancelar', 'Cerrar', 'Escape', 'Fondo'])('el conflicto d
   expect(within(dialog).getByLabelText('Meta')).toBeDisabled()
   expect(within(dialog).getByRole('button', { name: 'Guardar hábito' })).toBeDisabled()
   expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toBeEnabled()
-  expect(within(dialog).getByRole('button', { name: 'Recargar' })).toBeEnabled()
+  expect(within(dialog).getByRole('button', { name: 'Descartar y recargar' })).toBeEnabled()
   if (action === 'Escape') fireEvent.keyDown(document, { key: 'Escape' })
   else if (action === 'Fondo') fireEvent.click(dialog.parentElement!)
-  else fireEvent.click(within(dialog).getByRole('button', { name: action }))
+  else fireEvent.click(within(dialog).getByRole('button', { name: action === 'Recargar' ? 'Descartar y recargar' : action }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(screen.queryByText(/Tenés cambios sin guardar/)).not.toBeInTheDocument()
   if (action === 'Recargar') {

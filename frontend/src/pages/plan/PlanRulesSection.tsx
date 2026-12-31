@@ -87,7 +87,11 @@ export default function PlanRulesSection({
     [busy, error?.code, onChanged]
   )
 
+  const conflict = error?.code === 'VERSION_CONFLICT'
+  const canReload = !busy && (!dirty || conflict)
+
   function reloadPlan() {
+    if (!canReload) return
     setPlan(null)
     setError(null)
     setReload((value) => value + 1)
@@ -100,9 +104,9 @@ export default function PlanRulesSection({
       {error && (
         <div role="alert" className="plan-error">
           <p>{error.message}</p>
-          <button type="button" onClick={reloadPlan}>
-            Recargar
-          </button>
+          {canReload && <button type="button" onClick={reloadPlan}>
+            {dirty ? 'Descartar y recargar' : 'Recargar'}
+          </button>}
         </div>
       )}
 
