@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { answerFlexible, type EntryItemDto, type PatchItemResultDto } from '../../api/records'
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
 }
 
 export function FlexibleQuestions({ items, token, date, onSaved }: Props) {
+  const id = useId()
   const [saving, setSaving] = useState(false)
   const pending = useRef(false)
   const [error, setError] = useState<string | null>(null)
@@ -31,12 +32,13 @@ export function FlexibleQuestions({ items, token, date, onSaved }: Props) {
   }
 
   return <>
-    {questions.map(item => <div key={item.id} className="nota-pregunta pregunta">
-      <span className="nota-pregunta__texto">¿Tu plan cuenta «{item.food}» como comida flexible?</span>
-      <span className="muted sm">Si elegís Sí, suma sus grupos y cuenta como flexible.</span>
+    {questions.map(item => <div key={item.id} className="nota-pregunta pregunta" role="group"
+      aria-labelledby={`${id}-${item.id}`} aria-describedby={`${id}-${item.id}-help`}>
+      <span className="nota-pregunta__texto" id={`${id}-${item.id}`}>¿Tu plan cuenta «{item.food}» como comida flexible?</span>
+      <span className="muted sm" id={`${id}-${item.id}-help`}>Si elegís Sí, suma sus grupos y cuenta como flexible.</span>
       <div className="nota-pregunta__acciones">
-        <button disabled={saving} className="nota-pregunta__si" onClick={() => handleAnswer(item, true)}>Sí</button>
-        <button disabled={saving} className="nota-pregunta__no" onClick={() => handleAnswer(item, false)}>No</button>
+        <button disabled={saving} className="nota-pregunta__si" aria-label={`Sí, ${item.food} cuenta como comida flexible`} onClick={() => handleAnswer(item, true)}>Sí</button>
+        <button disabled={saving} className="nota-pregunta__no" aria-label={`No, ${item.food} no cuenta como comida flexible`} onClick={() => handleAnswer(item, false)}>No</button>
       </div>
     </div>)}
     {error && <p className="nota-error" role="alert">{error}</p>}

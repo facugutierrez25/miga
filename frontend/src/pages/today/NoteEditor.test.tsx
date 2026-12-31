@@ -134,7 +134,7 @@ test('si falla una respuesta a la pregunta, se muestra el error', async () => {
   renderToday()
   await openNote()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Sí' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sí, comí Proteínas' }))
 
   expect(await screen.findByText('No se pudo guardar la respuesta. Intentá de nuevo.')).toBeInTheDocument()
 })
@@ -206,8 +206,8 @@ test('una respuesta guardada no se reporta como error si falla la recarga del d�
   renderToday()
   await openNote()
   mockGetDayRecord.mockRejectedValue(new Error('offline'))
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sí' })) })
-  expect(screen.queryByRole('button', { name: 'Sí' })).not.toBeInTheDocument()
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sí, comí Proteínas' })) })
+  expect(screen.queryByRole('button', { name: 'Sí, comí Proteínas' })).not.toBeInTheDocument()
   expect(screen.queryByText(/No se pudo guardar la respuesta/)).not.toBeInTheDocument()
 })
 
