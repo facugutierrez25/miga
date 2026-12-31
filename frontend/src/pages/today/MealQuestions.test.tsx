@@ -68,3 +68,58 @@ test('identifica cada respuesta por su grupo cuando hay varias preguntas', async
   await act(async () => fireEvent.click(within(cereal).getByRole('button', { name: 'No, no comí Cereales' })))
   expect(recordsApi.saveAnswer).toHaveBeenCalledWith('tok', expect.any(String), 1, { foodGroupId: 2, consumed: false })
 })
+
+test('evita responder otra pregunta mientras se actualiza la comparación de la primera', async () => {
+  const day: recordsApi.DayRecordDto = {
+    date: '2025-01-01', summary: [], meals: [{ mealId: 1, status: 'PREGUNTAR', noteId: 1,
+      noteText: 'leche y pan', noteVersion: 1, items: [], comparison: [
+        { foodGroupId: 1, name: 'Proteínas', expected: 1, recorded: 0, status: 'PREGUNTAR' },
+        { foodGroupId: 2, name: 'Cereales', expected: 1, recorded: 0, status: 'PREGUNTAR' },
+      ] }],
+  }
+  let finishReload!: (value: recordsApi.DayRecordDto) => void
+  mockGetMyPlan.mockResolvedValue(planWithMeal)
+  mockGetDayRecord.mockResolvedValueOnce(day).mockReturnValueOnce(new Promise(resolve => { finishReload = resolve }))
+  vi.mocked(recordsApi.saveAnswer).mockResolvedValue(undefined)
+  renderToday()
+  await openNote()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, comí Proteínas' })))
+  expect(mockGetDayRecord).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('button', { name: 'Sí, comí Proteínas' })).not.toBeInTheDocument()
+  const cereal = screen.getByRole('button', { name: 'No, no comí Cereales' })
+  expect(cereal).toBeDisabled()
+  fireEvent.click(cereal)
+  expect(recordsApi.saveAnswer).toHaveBeenCalledTimes(1)
+  await act(async () => finishReload({ ...day, meals: [{ ...day.meals[0], comparison: [day.meals[0].comparison[1]] }] }))
+  expect(cereal).toBeEnabled()
+  mockGetDayRecord.mockResolvedValue({ ...day, meals: [{ ...day.meals[0], comparison: [] }] })
+  await act(async () => fireEvent.click(cereal))
+  expect(recordsApi.saveAnswer).toHaveBeenCalledTimes(2)
+  expect(recordsApi.saveAnswer).toHaveBeenLastCalledWith('tok', expect.any(String), 1, { foodGroupId: 2, consumed: false })
+})
+
+test('si sólo falla la recarga, conserva la respuesta guardada y permite reintentar', async () => {
+  const day: recordsApi.DayRecordDto = {
+    date: '2025-01-01', summary: [], meals: [{ mealId: 1, status: 'PREGUNTAR', noteId: 1,
+      noteText: 'leche y pan', noteVersion: 1, items: [], comparison: [
+        { foodGroupId: 1, name: 'Proteínas', expected: 1, recorded: 0, status: 'PREGUNTAR' },
+        { foodGroupId: 2, name: 'Cereales', expected: 1, recorded: 0, status: 'PREGUNTAR' },
+      ] }],
+  }
+  mockGetMyPlan.mockResolvedValue(planWithMeal)
+  mockGetDayRecord.mockResolvedValueOnce(day).mockRejectedValueOnce(new Error('sin red'))
+  vi.mocked(recordsApi.saveAnswer).mockResolvedValue(undefined)
+  renderToday()
+  await openNote()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, comí Proteínas' })))
+  expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Sí, comí Proteínas' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'No, no comí Cereales' })).toBeEnabled()
+  expect(screen.queryByText('No se pudo guardar la respuesta. Intentá de nuevo.')).not.toBeInTheDocument()
+  mockGetDayRecord.mockResolvedValue({ ...day, meals: [{ ...day.meals[0], comparison: [day.meals[0].comparison[1]] }] })
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reintentar' })))
+  expect(mockGetDayRecord).toHaveBeenCalledTimes(3)
+  expect(recordsApi.saveAnswer).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('button', { name: 'Sí, comí Proteínas' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'No, no comí Cereales' })).toBeEnabled()
+})

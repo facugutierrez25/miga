@@ -254,6 +254,9 @@ export const MealNoteSection = memo(function MealNoteSection({
     setAnswered({ source, groupIds: [...answeredGroups, foodGroupId] })
     try {
       await saveAnswer(token, date, meal.id, { foodGroupId, consumed })
+      // No habilitar otra respuesta hasta reconciliar la comparación del día.
+      // Si falla sólo la recarga, la respuesta ya guardada no se revierte.
+      await onAnswerSaved(meal.id).catch(() => {})
     } catch {
       setAnswered(prev => ({ ...prev, groupIds: prev.groupIds.filter(id => id !== foodGroupId) }))
       setError('No se pudo guardar la respuesta. Intentá de nuevo.')
@@ -262,7 +265,6 @@ export const MealNoteSection = memo(function MealNoteSection({
       answerPending.current = false
       setAnswerSaving(false)
     }
-    await onAnswerSaved(meal.id).catch(() => {})
   }
   const feedback = (<>
       {visibleError && <p id={`nota-error-${meal.id}`} className="nota-error" role="alert">{visibleError}</p>}
