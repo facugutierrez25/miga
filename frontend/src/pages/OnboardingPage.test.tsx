@@ -114,7 +114,7 @@ test('bloquea edición y envíos repetidos mientras guarda el perfil', async () 
   expect(birth).toBeDisabled()
   expect(form).toHaveAttribute('aria-busy', 'true')
   finish()
-  expect(await screen.findByRole('heading', { name: 'Vamos a cargar tu plan juntos' })).toHaveFocus()
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Vamos a cargar tu plan juntos' })).toHaveFocus())
   expect(profile.setFirstName).toHaveBeenCalledWith('Ana')
 })
 
