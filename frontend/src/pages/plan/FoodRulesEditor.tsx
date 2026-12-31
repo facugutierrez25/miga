@@ -21,11 +21,13 @@ function normalizeSearch(value: string) {
 }
 
 export default function FoodRulesEditor(props: EditorProps) {
-  const { token, plan, mutate, onDirtyChange } = props
+  const { token, plan, mutate, onDirtyChange, dirty = false } = props
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<FoodRule | 'new' | null>(null)
   const { rememberTrigger, restoreFocus } = useEditorFocus()
+  // Un borrador activo sólo se cierra al guardar o confirmar su descarte.
   function openEditor(value: FoodRule | 'new') {
+    if (dirty) return
     rememberTrigger()
     setEditing(value)
   }
@@ -56,13 +58,13 @@ export default function FoodRulesEditor(props: EditorProps) {
   )
 
   return (
-    <section aria-label="Alimentos" onKeyDown={e => { if (e.key === 'Escape') closeEditor() }}>
+    <section aria-label="Alimentos" onKeyDown={e => { if (e.key === 'Escape' && !dirty) closeEditor() }}>
       <h2>Tus alimentos</h2>
       <label>
         Buscar alimentos
         <input type="search" placeholder="Huevo, milanesa, yogur…" value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
-      <button type="button" data-add-rule onClick={() => openEditor('new')}>
+      <button type="button" data-add-rule disabled={dirty} onClick={() => openEditor('new')}>
         Agregar alimento
       </button>
       {editing === 'new' && (
@@ -81,7 +83,7 @@ export default function FoodRulesEditor(props: EditorProps) {
       )}
       {matchingFoods.map((rule) => (
           <article className="rules-card" key={rule.uid}>
-            <button type="button" className="rules-item" aria-label={`Editar ${rule.alimento}`} onClick={() => openEditor(rule)}><strong>{rule.alimento}</strong>
+            <button type="button" className="rules-item" aria-label={`Editar ${rule.alimento}`} disabled={dirty} onClick={() => openEditor(rule)}><strong>{rule.alimento}</strong>
             <span className="rules-secondary">{readableRule(rule.textoRegla)}</span><span className="rules-secondary">{rule.alcance === 'USUARIO' ? 'Tuyo' : rule.alcance === 'GLOBAL' ? 'Catálogo' : 'De tu plan'}</span></button>
             {editing !== 'new' && editing?.uid === rule.uid && rule.alcance === 'USUARIO' && (
               <FoodRuleForm
@@ -103,7 +105,7 @@ export default function FoodRulesEditor(props: EditorProps) {
                 }} />}
           </article>
         ))}
-      <CatalogSearch {...props} query={query} onAdjusted={openEditor} />
+      <CatalogSearch {...props} disabled={props.disabled || dirty} query={query} onAdjusted={openEditor} />
     </section>
   )
 }
