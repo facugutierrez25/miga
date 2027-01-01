@@ -8,6 +8,7 @@ import MyPlanPage from './MyPlanPage'
 import * as plansApi from '../api/plans'
 import * as AuthContext from '../auth/authTypes'
 import * as rulesApi from '../api/planRules'
+import * as client from '../api/client'
 
 vi.mock('../api/week')
 vi.mock('../hooks/useDayRecord', () => ({ useDayRecord: () => ({ data: { meals: [], summary: [] }, status: 'success', retry: vi.fn(), reload: vi.fn(), setData: vi.fn() }) }))
@@ -385,4 +386,67 @@ test('desde onboarding abre el importador para crear un plan nuevo', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
   expect(screen.getByRole('button', { name: 'Confirmar y guardar plan' })).toBeEnabled()
   expect(mockSaveMyPlan).not.toHaveBeenCalled()
+})
+
+test('un conflicto de comida conserva el borrador y el bloqueo si falla la recarga', async () => {
+  setup()
+  mockSaveMyPlan.mockRejectedValueOnce(new plansApi.PlanConflictError())
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar Desayuno' }))
+  fireEvent.change(screen.getByLabelText('Nombre de la comida'), { target: { value: 'Mi desayuno editado' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  const reload = await screen.findByRole('button', { name: 'Descartar y recargar' })
+  expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+  const invalidate = vi.spyOn(client, 'invalidateRequestCache')
+  mockGetMyPlan.mockRejectedValueOnce(new Error('Sin conexión'))
+  fireEvent.click(reload)
+  expect(await screen.findByText('No se pudo recargar el plan.')).toBeInTheDocument()
+  expect(invalidate).toHaveBeenCalledTimes(1)
+  expect(screen.getByLabelText('Nombre de la comida')).toHaveValue('Mi desayuno editado')
+  expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Eliminar comida' })).toBeDisabled()
+  mockGetMyPlan.mockResolvedValue({ ...planWithGroups, version: 5, meals: [{ ...planWithGroups.meals[0], name: 'Desayuno actualizado' }] })
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar y recargar' }))
+  expect(await screen.findByRole('button', { name: 'Editar Desayuno actualizado' })).toBeVisible()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(mockSaveMyPlan).toHaveBeenCalledTimes(1)
+  expect(invalidate).toHaveBeenCalledTimes(2)
+  invalidate.mockRestore()
+})
+
+test('cerrar una comida en conflicto no habilita cambios sobre la versión vieja', async () => {
+  setup()
+  mockSaveMyPlan.mockRejectedValueOnce(new plansApi.PlanConflictError())
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar Desayuno' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await screen.findByRole('button', { name: 'Recargar plan' })
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Editar Desayuno' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Agregar comida' })).toBeDisabled()
+  mockGetMyPlan.mockResolvedValue({ ...planWithGroups, version: 5 })
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar plan' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Editar Desayuno' })).toBeEnabled())
+  expect(mockSaveMyPlan).toHaveBeenCalledTimes(1)
+})
+
+test('guardar y recargar el plan serializa pulsaciones simultáneas', async () => {
+  setup()
+  let rejectSave!: (error: Error) => void
+  mockSaveMyPlan.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectSave = reject }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar Desayuno' }))
+  const save = screen.getByRole('button', { name: 'Guardar cambios' })
+  act(() => { save.click(); save.click() })
+  expect(mockSaveMyPlan).toHaveBeenCalledTimes(1)
+  await act(async () => rejectSave(new plansApi.PlanConflictError()))
+  const reload = await screen.findByRole('button', { name: 'Recargar plan' })
+  let resolveReload!: (plan: plansApi.PlanDto) => void
+  mockGetMyPlan.mockClear()
+  mockGetMyPlan.mockReturnValueOnce(new Promise(resolve => { resolveReload = resolve }))
+  act(() => { reload.click(); reload.click() })
+  expect(mockGetMyPlan).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('button', { name: 'Recargando…' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled()
+  await act(async () => resolveReload({ ...planWithGroups, version: 5 }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Editar Desayuno' })).toBeEnabled()
 })

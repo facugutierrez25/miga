@@ -70,8 +70,8 @@ export default function MealSheet({ meal, groups, isNew, canDelete = true, busy,
           <button type="button" onClick={() => setDeleting(false)}>Cancelar</button><button type="button" disabled={conflict} onClick={onDelete}>Eliminar</button></div>}
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      {conflict && <div role="alert"><p>El plan fue modificado en otro dispositivo. Recargá para ver la versión actual.</p>
-        <button disabled={busy} onClick={onReload}>Recargar plan</button></div>}
+      {conflict && <div role="alert"><p>El plan fue modificado en otro dispositivo. Recargá para ver la versión actual.{guard.dirty && ' Si recargás, perderás estos cambios sin guardar.'}</p>
+        <button disabled={busy} onClick={onReload}>{busy ? 'Recargando…' : guard.dirty ? 'Descartar y recargar' : 'Recargar plan'}</button></div>}
     </div>
   </BottomSheet>
 }

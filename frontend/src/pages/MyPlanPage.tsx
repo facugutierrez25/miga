@@ -13,6 +13,7 @@ import {
   type PlanFoodGroupDto, type PlanDto, type PlanSummaryDto,
 } from '../api/plans'
 import { getPlanRules, type PlanRules } from '../api/planRules'
+import { invalidateRequestCache } from '../api/client'
 import PlanRulesSection from './plan/PlanRulesSection'
 import './MyPlanPage.css'
 import { usePlan } from '../hooks/usePlan'
@@ -216,6 +217,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   const hasChanges = JSON.stringify(localToPlan(meals, groups)) !== JSON.stringify(localToPlan(savedPlan ? planToLocal(savedPlan) : [], groups))
   const [reloading, setReloading] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const pendingPlanRequest = useRef(false)
   useEffect(() => {
     if (!hasChanges && !rulesDirty && !sheetDirty) return
     const preventUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
@@ -261,7 +263,6 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
       setRulesDirty(false)
       setDiscard(false)
       setError(null)
-      setConflict(false)
       setTab('resumen')
     }
   }
@@ -305,10 +306,10 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   }
 
   async function confirmPlan(nextMeals: LocalMeal[], goToToday = false) {
-    if (!token) return
+    if (!token || conflict || pendingPlanRequest.current) return
+    pendingPlanRequest.current = true
     setConfirming(true)
     setError(null)
-    setConflict(false)
     try {
       const dto = await saveMyPlan(token, { ...localToPlan(nextMeals, groups), clientVersion: planVersion })
       setSavedPlan(dto)
@@ -330,6 +331,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
         setError('No se pudo guardar el plan. Intentá de nuevo.')
       }
     } finally {
+      pendingPlanRequest.current = false
       setConfirming(false)
     }
   }
@@ -340,22 +342,25 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
   const hasWeekdayRestrictions = meals.some(meal => meal.weekdays?.length && meal.weekdays.length < 7)
 
   async function reloadPlan() {
-    if (!token) return
-    setConflict(false)
+    if (!token || pendingPlanRequest.current) return
+    pendingPlanRequest.current = true
     setError(null)
     setReloading(true)
+    // Una recarga explícita después de un conflicto exige la versión del servidor.
+    invalidateRequestCache()
     try {
       const dto = await getMyPlan(token)
       setSavedPlan(dto)
       setGroups(dto.foodGroups ?? DEFAULT_GROUPS)
       setMeals(planToLocal(dto))
       setPlanVersion(dto.version)
+      setConflict(false)
       setSheetIndex(null)
       if (!importOpen) setSheetDirty(false)
     } catch {
-      if (importOpen) setConflict(true)
       setError('No se pudo recargar el plan.')
     } finally {
+      pendingPlanRequest.current = false
       setReloading(false)
     }
   }
@@ -371,12 +376,12 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
         <h1 className="mi-plan-header__title">Mi plan</h1>
       </header>
 
-      <div className="mi-plan-body" aria-busy={confirming || rulesBusy || proposalBusy}>
+      <div className="mi-plan-body" aria-busy={confirming || reloading || rulesBusy || proposalBusy}>
         {proposalNotice && <p className="plan-hint" role="status">No pudimos confirmar el resultado de la propuesta. Volvemos a consultar tu plan antes de seguir.</p>}
-        {dataRouter && sheetIndex === null && !importOpen && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy || proposalBusy} />}
+        {dataRouter && sheetIndex === null && !importOpen && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || reloading || rulesBusy || proposalBusy} />}
         {tab === 'resumen' && !loading && !loadError && <>
           {PatientProposals && token && !hasChanges && !rulesDirty && !sheetDirty && !confirming &&
-            !rulesBusy && sheetIndex === null && !importOpen && !fromWizard &&
+            !rulesBusy && !conflict && !reloading && sheetIndex === null && !importOpen && !fromWizard &&
             <Suspense fallback={null}><PatientProposals key={token} token={token}
               onBusyChange={setProposalBusy} onRecheck={recheckProposalPlan} onAccepted={() => {
                 setProposalNotice(false)
@@ -393,12 +398,11 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
             <button disabled={confirming || rulesBusy} onClick={() => {
               setMeals(savedPlan ? planToLocal(savedPlan) : [])
               setError(null)
-              setConflict(false)
               returnToSummary()
             }}>Descartar cambios</button>
             <button onClick={() => setDiscard(false)}>Seguir editando</button>
           </div>}
-        <fieldset id="plan-panel" aria-busy={confirming || rulesBusy || proposalBusy} disabled={confirming || proposalBusy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <fieldset id="plan-panel" aria-busy={confirming || reloading || rulesBusy || proposalBusy} disabled={confirming || proposalBusy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         {tab === 'rules' ? (
           <PlanRulesSection
             initialSection={rulesSection}
@@ -428,7 +432,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
                 {meals.map((meal, i) => {
                   const mealGroups = groups.filter(g => meal.portions[g.id] > 0)
                   const days = formatMealDays(meal.weekdays)
-                  return <button key={i} className="plan-comida" aria-label={'Editar ' + meal.name}
+                  return <button key={i} className="plan-comida" disabled={conflict} aria-label={'Editar ' + meal.name}
                     aria-describedby={[`plan-meal-meta-${i}`, ...(mealGroups.length
                       ? mealGroups.map(g => `plan-meal-group-${i}-${g.id}`) : [`plan-meal-portions-${i}`])].join(' ')} onClick={() => editMeal(i)}>
                     <span className="plan-meal-heading">
@@ -444,11 +448,11 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
                     </span>
                   </button>
                 })}
-                <button className="btn-agregar" onClick={addMeal}><span aria-hidden="true">+</span> Agregar comida</button>
+                <button className="btn-agregar" disabled={conflict} onClick={addMeal}><span aria-hidden="true">+</span> Agregar comida</button>
                 {!hasChanges && !rulesDirty && !conflict && <button className="btn-agregar" onClick={() => { setImportOpen(true); setError(null); setConfirmed(false) }}>Importar plan desde PDF o texto</button>}
               </div>
             </section>
-            {fromWizard && <button className="btn-confirmar" onClick={() => confirmPlan(meals, true)}>Listo, ir a Hoy</button>}
+            {fromWizard && <button className="btn-confirmar" disabled={conflict} onClick={() => confirmPlan(meals, true)}>Listo, ir a Hoy</button>}
 
             {tab === 'resumen' && <>
               <section className="plan-section" aria-labelledby="plan-totals-title">
@@ -526,16 +530,16 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
         onClose={() => { setImportOpen(false); setSheetDirty(false); setError(null) }}
         onSave={next => confirmPlan(next)}
       >
-        {dataRouter && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy || proposalBusy} />}
+        {dataRouter && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || reloading || rulesBusy || proposalBusy} />}
       </PlanImportSheet>}
       {sheetIndex !== null && <MealSheet
         meal={meals[sheetIndex] ?? { name: '', time: '', portions: emptyPortions(groups) }}
         groups={groups} isNew={sheetIndex === meals.length} canDelete={meals.length > 1} busy={confirming || reloading}
         error={error} conflict={conflict} onReload={reloadPlan} onDirtyChange={setSheetDirty}
-        onClose={() => { setSheetIndex(null); setSheetDirty(false); setError(null); setConflict(false) }}
+        onClose={() => { setSheetIndex(null); setSheetDirty(false); if (!conflict) setError(null) }}
         onSave={saveSheet} onDelete={() => saveSheet(null)}
       >
-        {dataRouter && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || rulesBusy || proposalBusy} />}
+        {dataRouter && <NavigationGuard dirty={hasChanges || rulesDirty || sheetDirty} busy={confirming || reloading || rulesBusy || proposalBusy} />}
       </MealSheet>}
     </div>
   )

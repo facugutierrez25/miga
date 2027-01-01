@@ -1,6 +1,6 @@
 import { validGroupPortions } from '../../lib/groupPortions'
 import { GroupPortionsEditor } from '../../components/GroupPortionsEditor'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import {
   resolveItem,
   type EntryItemDto,
@@ -24,9 +24,11 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
   const [editingGroups, setEditingGroups] = useState(false)
   const [rows, setRows] = useState([{ foodGroupId: Object.keys(groups)[0] || '', portions: '1' }])
   const [saving, setSaving] = useState(false)
+  const pending = useRef(false)
   const [error, setError] = useState(false)
   async function save(request: Omit<ResolveItemRequest, 'remember'>, summary: string) {
-    if (saving) return
+    if (pending.current) return
+    pending.current = true
     setSaving(true)
     onSaving(true)
     setError(false)
@@ -34,10 +36,10 @@ export default function ResolveFoodStep({ item, token, date, groups, onBack, onR
       const result = await resolveItem(token, date, item.id, { ...request, remember })
       onResolved(result, `«${item.originalText || item.food}»: ${summary}.${remember ? ' Se usará en próximas comidas.' : ' Solo esta comida.'}`, remember)
     } catch { setError(true) }
-    finally { setSaving(false); onSaving(false) }
+    finally { pending.current = false; setSaving(false); onSaving(false) }
   }
   const validGroups = validGroupPortions(rows, groups)
-  return <div className="resolve-food">
+  return <div className="resolve-food" aria-busy={saving}>
     <fieldset disabled={saving}>
       <label>Buscar algo parecido<input value={query} onChange={event => setQuery(event.target.value)} /></label>
       <div className="resolve-scope">
