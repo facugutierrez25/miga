@@ -347,3 +347,17 @@ test('si ya se envió un guardado, descartar una edición posterior no deshace l
   expect(mockSaveNote).toHaveBeenCalledTimes(1)
   expect(mockDeleteNote).not.toHaveBeenCalled()
 })
+
+test('Extra sin porciones se presenta como opcional, no como una comida pendiente', async () => {
+  setup()
+  const strip = await screen.findByRole('group', { name: 'Comidas del día' })
+  const extra = within(strip).getByRole('button', { name: 'Extra: opcional' })
+  expect(extra).not.toHaveAttribute('data-sigue')
+  expect(within(extra).getByText('+')).toBeVisible()
+  fireEvent.click(extra)
+  const panel = screen.getByRole('region', { name: 'Extra' })
+  expect(within(panel).getByText('Opcional', { selector: '.status-chip' })).toBeVisible()
+  expect(within(panel).getByRole('textbox', { name: '¿Qué comiste?' })).toBeVisible()
+  expect(within(panel).queryByText('Sigue')).not.toBeInTheDocument()
+  expect(mockSaveNote).not.toHaveBeenCalled()
+})

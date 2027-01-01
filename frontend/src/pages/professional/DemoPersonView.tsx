@@ -71,12 +71,12 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
   const week: WeekSummaryDto={weekStart:demoDay(date,6),weekEnd:date,habits:[],days:view.summary.map((d,index)=>({
     date:d.date,hasData:d.hasData,totalRecorded:d.totalRecorded,totalGoal:d.totalGoal??0,habitLogs:[],
     meals:person.meals.map((m,i)=>({mealId:i+1,name:m.name,noteText:person.records.find(r=>r.dayAgo===6-index&&r.mealIndex===i)?.note??null,
-      status:mealStatus(person,i,6-index),planned:true})),
+      status:mealStatus(person,i,6-index),planned:m.portions.some(p=>p.portions>0)})),
   }))}
   const active=person.meals[mealIndex]??person.meals[0]
   const activeRecord=view.records.find(r=>r.date===selectedDate&&r.meal===active.name)
-  const allMeals=week.days.flatMap(d=>d.meals??[])
-  const next=meals.find(m=>!records.some(r=>r.mealId===m.id))?.id
+  const allMeals=week.days.flatMap(d=>d.meals??[]).filter(m=>m.planned!==false)
+  const next=meals.find(m=>m.suggestedTime&&m.portions.some(p=>p.portions>0)&&!records.some(r=>r.mealId===m.id))?.id
   return <section className="demo-person" aria-label="Vista de Miga Gratis">
     <nav className="admin-tabs" aria-label="Pantallas de Miga Gratis">
       <button type="button" aria-pressed={screen==='today'} onClick={()=>setScreen('today')}>Hoy</button>
@@ -94,7 +94,7 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
         <DayStrip meals={meals} records={records} selectedId={mealIndex+1} nextId={dayAgo===0?next:undefined} onSelect={id=>{setMealIndex((id??1)-1)}}
           total={rows.reduce((s,r)=>s+r.total,0)} done={rows.reduce((s,r)=>s+r.done,0)} rows={rows}/>
         <section className="comida" aria-label={active.name}>
-          <div className="comida__cab"><h2>{active.name}</h2><span className="comida__hora">{active.time}</span><StatusChip status={mealStatus(person,mealIndex,dayAgo)}/></div>
+          <div className="comida__cab"><h2>{active.name}</h2><span className="comida__hora">{active.time}</span><StatusChip status={mealStatus(person,mealIndex,dayAgo)} planned={active.portions.some(p=>p.portions>0)}/></div>
           <div className="nota-body">
             {(!activeRecord||draft!==null)&&<p className="toca" aria-label="Te toca">{active.portions.map(p=><span key={p.group}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(p.group)].token})`}}/>{p.portions} {p.group}</span>)}</p>}
             {activeRecord&&draft===null?<><p className="comida__texto">{activeRecord.noteText}</p>{activeRecord.items.length===0&&<p className="accreditation-muted">Anotación guardada, sin alimentos confirmados.</p>}<ul className="dif">

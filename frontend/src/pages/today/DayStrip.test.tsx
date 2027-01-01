@@ -32,7 +32,7 @@ test('el resumen conserva una fila por grupo y deja leer los nombres completos',
 
 test('desplaza únicamente la tira para dejar visible la comida seleccionada', () => {
   const meals = Array.from({ length: 9 }, (_, i) => ({
-    id: i + 1, name: `Comida ${i + 1}`, displayOrder: i, portions: [],
+    id: i + 1, name: `Comida ${i + 1}`, displayOrder: i, portions: [{ foodGroupId: 1, portions: 1 }],
   }))
   const props = { meals, records: [], nextId: 9, onSelect: vi.fn(), total: 0, done: 0, rows: [] }
   const { rerender } = render(<DayStrip {...props} selectedId={1} />)
