@@ -37,6 +37,7 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
   const [saveAsRule, setSaveAsRule] = useState(false)
   const [splitRows, setSplitRows] = useState<{ foodGroupId: string; portions: string }[]>([])
   const [saving, setSaving] = useState(false)
+  const pending = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const info = item.foodGroupId !== null ? groupsMap[item.foodGroupId] : null
   const countsFlexible = item.countsFlexible
@@ -49,6 +50,8 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
   const busy = saving || !!removing
 
   async function submit(req: PatchItemRequest) {
+    if (busy || pending.current) return
+    pending.current = true
     setSaving(true)
     setError(null)
     try {
@@ -58,6 +61,7 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
     } catch {
       setError('No se pudo guardar la corrección.')
     } finally {
+      pending.current = false
       setSaving(false)
     }
   }
@@ -72,6 +76,7 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
   }
 
   function saveCorrection() {
+    if (busy || pending.current) return
     if (portions === 0 && removable) {
       onRemove?.()
       return
@@ -105,7 +110,7 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
   const label = info?.name?.trim() || (item.foodGroupId !== null ? 'Grupo del plan' : item.appliedRule ? null : 'Sin grupo en tu plan')
 
   return (
-    <li className={`nota-item${item.uncertain ? ' nota-item--dudoso' : ''}`}>
+    <li className={`nota-item${item.uncertain ? ' nota-item--dudoso' : ''}`} aria-busy={saving}>
       <div className={`nota-item__linea${editing ? ' nota-item__linea--editing' : ''}`}>
         <span className="nota-item__dot" style={{ background: dot }} aria-hidden="true" />
         <div className="nota-item__contenido">
@@ -122,7 +127,7 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
           {item.foodGroupId !== null && <>
           <button type="button" className="paso" autoFocus aria-label={`Menos porciones de ${item.food}`} disabled={busy || portions <= minimumPortions} onClick={() => { setPortions(value => Math.max(minimumPortions, value - 0.5)); setPortionsTouched(true) }}>−</button>
           <b className="num" aria-label={`Porciones de ${item.food}`}>{fmt(portions)}</b>
-          <button type="button" className="paso" aria-label={`Más porciones de ${item.food}`} disabled={saving} onClick={() => { setPortions(value => value + 0.5); setPortionsTouched(true) }}>+</button>
+          <button type="button" className="paso" aria-label={`Más porciones de ${item.food}`} disabled={busy} onClick={() => { setPortions(value => value + 0.5); setPortionsTouched(true) }}>+</button>
           </>}
           <button type="button" className="link" disabled={busy} onClick={saveCorrection}>Listo</button>
         </span>
@@ -133,7 +138,7 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
                 Quitar
               </button>
             ) : editable && (
-              <button type="button" className="nota-item__edit" ref={editButtonRef} onClick={() => { setPortions(item.portions ?? 1); setPortionsTouched(false); setSaveAsRule(false); setSplitting(false); setEditing(true) }} aria-label={`Corregir ${item.food}`}>
+              <button type="button" className="nota-item__edit" ref={editButtonRef} disabled={busy} onClick={() => { setPortions(item.portions ?? 1); setPortionsTouched(false); setSaveAsRule(false); setSplitting(false); setEditing(true) }} aria-label={`Corregir ${item.food}`}>
                 Corregir
               </button>
             )}
@@ -141,13 +146,13 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
 
       </div>
       {editing && <div className="nota-item__secondary">
-        {(portions !== 0 || splitting) && <label className="resolve-remember"><input type="checkbox" checked={saveAsRule} disabled={saving} onChange={event => setSaveAsRule(event.target.checked)} />Usar siempre</label>}
-        <button type="button" aria-expanded={splitting} disabled={saving} onClick={() => countsFlexible && item.foodGroupId !== null ? submit({ flexible: false, saveAsRule }) : splitting ? setSplitting(false) : openSplit()}>{countsFlexible ? 'No es flexible' : 'Repartir en varios grupos'}</button>
+        {(portions !== 0 || splitting) && <label className="resolve-remember"><input type="checkbox" checked={saveAsRule} disabled={busy} onChange={event => setSaveAsRule(event.target.checked)} />Usar siempre</label>}
+        <button type="button" aria-expanded={splitting} disabled={busy} onClick={() => countsFlexible && item.foodGroupId !== null ? submit({ flexible: false, saveAsRule }) : splitting ? setSplitting(false) : openSplit()}>{countsFlexible ? 'No es flexible' : 'Repartir en varios grupos'}</button>
         {recognized && !countsFlexible && item.ruleType !== 'PREGUNTAR' && <button type="button" disabled={busy} onClick={() => submit({ flexible: true, saveAsRule })}>Contar como comida flexible</button>}
         {item.foodGroupId === null && removable && <button type="button" className="link" disabled={busy} onClick={onRemove}>Quitar</button>}
       </div>}
       {splitting && (
-        <fieldset className="nota-reparto">
+        <fieldset className="nota-reparto" disabled={busy}>
           <legend>Repartir {item.food} en grupos</legend>
           <GroupPortionsEditor groups={groupsMap} rows={splitRows} onChange={setSplitRows} variant="split"
             portionButtons={flexible && splitRows.length === 1} labels={{
@@ -156,7 +161,7 @@ export function ItemRow({ item, date, token, groupsMap, onPatched, onRemove, rem
             add: '+ Agregar grupo', placeholder: 'Elegí un grupo',
           }} />
           <div className="nota-reparto__acciones">
-            <button type="button" className="nota-reparto__principal" disabled={saving || !validSplit}
+            <button type="button" className="nota-reparto__principal" disabled={busy || !validSplit}
               onClick={() => saveSplit(saveAsRule)}>
               Guardar
             </button>
