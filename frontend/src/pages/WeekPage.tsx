@@ -60,6 +60,14 @@ function formatRange(start: string, end: string): string {
   return `${startDay} de ${SPANISH_MONTHS[s.getMonth()]} al ${endDay} de ${SPANISH_MONTHS[e.getMonth()]}`
 }
 
+function navigationRange(start: string, end: string, today: string): string {
+  const range = formatRange(start, end)
+  const startYear = start.slice(0, 4)
+  const endYear = end.slice(0, 4)
+  if (startYear !== endYear) return `${range} · ${startYear}–${endYear}`
+  return startYear === today.slice(0, 4) ? range : `${range} · ${startYear}`
+}
+
 function fmtN(n: number): string {
   return n.toLocaleString('es-UY', { useGrouping: false, maximumFractionDigits: 2 })
 }
@@ -192,7 +200,7 @@ export function DayDetail({ day, week, todayISO, openDay }: DayDetailProps) {
         </section>}
         {openDay ? <button type="button" className="semana-dia__abrir" onClick={() => openDay(day.date)}>
           {isToday ? 'Ir a Hoy' : 'Abrir este día'}
-        </button> : <Link className="semana-dia__abrir" to={`/hoy?fecha=${day.date}`}>
+        </button> : <Link className="semana-dia__abrir" to={isToday ? '/hoy' : `/hoy?fecha=${day.date}`}>
           {isToday ? 'Ir a Hoy' : 'Abrir este día para anotar o corregir'}
         </Link>}
       </>}
@@ -292,8 +300,8 @@ export function WeekCard({ week, todayISO, selected, onSelect }: {
 }
 
 // Exportar es solo descargar: el archivo queda en el celular y la persona lo manda a su nutri.
-function ExportDialog({ range, week, today, onExcel, onPdf, onClose }: {
-  range: string; week: WeekSummaryDto; today: string; onExcel: () => void; onPdf: () => void; onClose: () => void
+function ExportDialog({ range, week, today, onExcel, onPdf, onClose, fallbackRef }: {
+  range: string; week: WeekSummaryDto; today: string; onExcel: () => void; onPdf: () => void; onClose: () => void; fallbackRef: React.RefObject<HTMLElement | null>
 }) {
   const [preview, setPreview] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -342,7 +350,7 @@ function ExportDialog({ range, week, today, onExcel, onPdf, onClose }: {
       setFeedback('Seleccioná y copiá el texto del resumen manualmente.')
     }
   }
-  return <BottomSheet title="Exportar semana" onClose={onClose}>
+  return <BottomSheet title="Exportar semana" onClose={onClose} fallbackRef={fallbackRef}>
         {!preview && <>
         <p className="semana-dialog__texto">
           Semana del {range}. Excel y PDF incluyen anotaciones, resultados y hábitos. Vos elegís con quién compartirlos.
@@ -371,13 +379,18 @@ export default function WeekPage() {
   useTitle('Semana | Miga')
   const { token, email } = useAuth()
   const [view, setView] = useState<'day' | 'sheet'>('day')
-  const [exportOpen, setExportOpen] = useState(() => new URLSearchParams(window.location.search).get('exportar') === '1')
   const [exportErrorWeek, setExportErrorWeek] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const exportPending = useRef(false)
   const today = toISO(useNow())
   const currentMonday = mondayOf(today)
-  const [refDate, setRefDate] = useState(() => currentMonday)
+  // Sin una semana histórica seleccionada, seguir la actual incluso si la PWA
+  // vuelve al frente después de medianoche. Una exportación abierta fija su período.
+  const [historicalMonday, setHistoricalMonday] = useState<string | null>(null)
+  const [exportWeekStart, setExportWeekStart] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get('exportar') === '1' ? currentMonday : null)
+  const refDate = exportWeekStart ?? historicalMonday ?? currentMonday
+  const titleRef = useRef<HTMLHeadingElement>(null)
   // La navegación depende de la fecha solicitada, no de la respuesta del servidor:
   // durante una carga o un error no se debe poder avanzar a una semana futura.
   const atCurrentWeek = refDate >= currentMonday
@@ -390,7 +403,7 @@ export default function WeekPage() {
     if (!token || !week || exportPending.current) return
     exportPending.current = true
     setExporting(true)
-    setExportOpen(false)
+    setExportWeekStart(null)
     setExportErrorWeek(null)
     try { await exportWeek(token, week.weekStart, format) }
     catch { setExportErrorWeek(week.weekStart) }
@@ -417,10 +430,10 @@ export default function WeekPage() {
           <Brand size={20} />
         </div>
         <div className="semana-header__titulo">
-          <h1 className="semana-title" tabIndex={-1}>Semana</h1>
+          <h1 className="semana-title" tabIndex={-1} ref={titleRef}>Semana</h1>
           {week && token && (
             <button type="button" className="semana-exportar" aria-disabled={exporting} aria-busy={exporting}
-              onClick={() => { if (!exportPending.current) setExportOpen(true) }}>
+              onClick={() => { if (!exportPending.current) setExportWeekStart(week.weekStart) }}>
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
               {exporting ? 'Exportando…' : 'Exportar'}
             </button>
@@ -429,23 +442,31 @@ export default function WeekPage() {
         <div className="semana-nav">
           <button
             className="semana-nav__btn"
-            onClick={() => setRefDate(r => addWeeks(r, -1))}
+            onClick={() => setHistoricalMonday(r => addWeeks(r ?? currentMonday, -1))}
             aria-label="Semana anterior"
           >
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12 5l-5 5 5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
           <span className="semana-nav__title">
-            {formatRange(week?.weekStart ?? refDate, week?.weekEnd ?? addDays(refDate, 6))}
+            {navigationRange(week?.weekStart ?? refDate, week?.weekEnd ?? addDays(refDate, 6), today)}
           </span>
           <button
             className="semana-nav__btn"
-            onClick={() => setRefDate(r => r >= currentMonday ? r : addWeeks(r, 1))}
+            onClick={() => setHistoricalMonday(r => {
+              if (r === null || r >= currentMonday) return null
+              const next = addWeeks(r, 1)
+              return next >= currentMonday ? null : next
+            })}
             aria-label="Semana siguiente"
             aria-disabled={atCurrentWeek}
           >
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 5l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         </div>
+        {!atCurrentWeek && <button type="button" className="semana-return-current"
+          onClick={() => { setHistoricalMonday(null); titleRef.current?.focus() }}>
+          Volver a esta semana
+        </button>}
       </div>
 
       <div className="semana-body">
@@ -498,9 +519,9 @@ export default function WeekPage() {
             <WeeklyHabitSummary week={week} />
           </>
         )}
-        {exportOpen && week && (
+        {exportWeekStart && week && week.weekStart === exportWeekStart && (
           <ExportDialog key={week.weekStart} range={formatRange(week.weekStart, week.weekEnd)} week={week} today={today} onExcel={() => void download('xlsx')}
-            onPdf={() => void download('pdf')} onClose={() => setExportOpen(false)} />
+            onPdf={() => void download('pdf')} onClose={() => setExportWeekStart(null)} fallbackRef={titleRef} />
         )}
 
       </div>

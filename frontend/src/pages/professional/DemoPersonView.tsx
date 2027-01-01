@@ -9,6 +9,7 @@ import { GROUP_PALETTE } from '../../groupColors'
 import { portionDifferenceText } from '../../lib/mealStatus'
 import { formatPortions, type CrumbRow } from '../../components/crumbSlots'
 import { DayStrip } from '../today/DayStrip'
+import { dateLabel, formatLongDate } from '../today/helpers'
 import { DayDetail, WeekCard, WeekSheet } from '../WeekPage'
 import { MealRecordsView } from '../ProfessionalPage'
 import StatusChip from '../../components/StatusChip'
@@ -86,11 +87,12 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
     {screen==='today' ? <div className="hoy-page demo-patient-page"><header className="hoy-header">
       <div className="hoy-header__top"><span>{selectedDate}</span><nav className="hoy-fecha-nav" aria-label="Navegación por fecha">
         <button type="button" className="hoy-fecha-nav__btn" disabled={dayAgo===6} onClick={()=>{setDayAgo(d=>d+1)}} aria-label="Día anterior">‹</button>
-        <span className="hoy-fecha-nav__label">{dayAgo===0?'Hoy':dayAgo===1?'Ayer':selectedDate}</span>
+        <span className="hoy-fecha-nav__label">{dateLabel(selectedDate,date)}</span>
         <button type="button" className="hoy-fecha-nav__btn" disabled={dayAgo===0} onClick={()=>{setDayAgo(d=>d-1)}} aria-label="Día siguiente">›</button>
       </nav></div>
-      <h1 className="hoy-header__titulo">Hola, {person.name.split(' ')[0]}<span className="punto-miga">.</span></h1></header>
+      <h1 className="hoy-header__titulo">{dayAgo===0?<>Hola, {person.name.split(' ')[0]}<span className="punto-miga">.</span></>:formatLongDate(selectedDate,date)}</h1></header>
       <div className="hoy-body">
+        {dayAgo>0&&<button type="button" className="hoy-return-today" onClick={()=>setDayAgo(0)}>Volver a hoy</button>}
         <DayStrip meals={meals} records={records} selectedId={mealIndex+1} nextId={dayAgo===0?next:undefined} onSelect={id=>{setMealIndex((id??1)-1)}}
           total={rows.reduce((s,r)=>s+r.total,0)} done={rows.reduce((s,r)=>s+r.done,0)} rows={rows}/>
         <section className="comida" aria-label={active.name}>
