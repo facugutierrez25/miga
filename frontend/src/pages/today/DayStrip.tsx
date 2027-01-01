@@ -48,14 +48,17 @@ export function DayStrip({ meals, records, selectedId, nextId, onSelect, total, 
       {meals.map((meal, index) => {
         const record = records.find(record => record.mealId === meal.id)
         const status = mealStatus(record)
+        const planned = meal.portions.some(p => p.portions > 0)
+        const aspect = mealAspect(record?.status, { planned })
+        const label = aspect === 'plus' ? 'Opcional' : status.label
         const time = meal.suggestedTime?.slice(0, 5)
-        const isNext = nextId !== undefined && meal.id === nextId
+        const isNext = planned && nextId !== undefined && meal.id === nextId
         return <button type="button" key={meal.id ?? index} className="tira__dia"
           data-sigue={isNext || undefined} aria-pressed={selectedId !== undefined && meal.id === selectedId}
           aria-description={isNext ? "Próxima comida" : undefined}
-          aria-label={`${meal.name}${time ? `, ${time}` : ''}: ${status.label.toLocaleLowerCase('es')}`}
+          aria-label={`${meal.name}${time ? `, ${time}` : ''}: ${label.toLocaleLowerCase('es')}`}
           onClick={() => onSelect(meal.id)}>
-          <Miga aspect={mealAspect(record?.status, { planned: meal.portions.some(p => p.portions > 0) })} />
+          <Miga aspect={aspect} />
           <span className="tira__nom">{meal.name}</span><span className="tira__hora">{time}</span><span className="tira__sigue" aria-hidden="true" />
         </button>
       })}
