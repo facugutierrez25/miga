@@ -21,6 +21,7 @@ export default function VerifyEmailPage() {
   const [resent, setResent] = useState(false)
   const [resendError, setResendError] = useState('')
   const verified = useRef(false)
+  const resendPending = useRef(false)
 
   useEffect(() => {
     if (!token || verified.current) return
@@ -30,9 +31,16 @@ export default function VerifyEmailPage() {
       .catch(() => setStatus('error'))
   }, [token])
 
+  function handleEmailChange(value: string) {
+    if (resendPending.current) return
+    setEmail(value)
+    setResendError('')
+  }
+
   async function handleResend(e: React.FormEvent) {
     e.preventDefault()
-    if (!email) return
+    if (!email || resendPending.current || resent) return
+    resendPending.current = true
     setResending(true)
     setResendError('')
     try {
@@ -41,6 +49,7 @@ export default function VerifyEmailPage() {
     } catch {
       setResendError('No se pudo reenviar el link. Probá de nuevo.')
     } finally {
+      resendPending.current = false
       setResending(false)
     }
   }
@@ -83,7 +92,7 @@ export default function VerifyEmailPage() {
             </div>
             <h1 className="register-title">El link expiró</h1>
             <p role="status" className="vmail-subtitle">Este link ya no es válido. Pedí uno nuevo:</p>
-            <ResendForm email={email} onChange={setEmail} onSubmit={handleResend}
+            <ResendForm email={email} onChange={handleEmailChange} onSubmit={handleResend}
               resending={resending} resent={resent} />
             <p className="register-footer"><Link to="/login">Volver al inicio de sesión</Link></p>
           </>
@@ -104,7 +113,7 @@ export default function VerifyEmailPage() {
                 : 'Te mandamos un link de verificación. Hacé clic para confirmar tu cuenta.'}
             </p>
             <p className="vmail-hint">¿No llegó? Revisá spam o pedí uno nuevo:</p>
-            <ResendForm email={email} onChange={setEmail} onSubmit={handleResend}
+            <ResendForm email={email} onChange={handleEmailChange} onSubmit={handleResend}
               resending={resending} resent={resent} />
             <p className="register-footer"><Link to="/login">Volver al inicio de sesión</Link></p>
           </>
@@ -125,7 +134,7 @@ function ResendForm({ email, onChange, onSubmit, resending, resent }: {
     return <p role="status" className="vmail-reenviado">Listo, revisá tu bandeja de entrada.</p>
   }
   return (
-    <form className="vmail-resend" onSubmit={onSubmit}>
+    <form className="vmail-resend" onSubmit={onSubmit} aria-busy={resending}>
       <div className="register-field">
         <label htmlFor="resend-email">Email</label>
         <input
@@ -136,6 +145,7 @@ function ResendForm({ email, onChange, onSubmit, resending, resent }: {
           placeholder="tu@email.com"
           required
           autoComplete="email"
+          disabled={resending}
         />
       </div>
       <button type="submit" disabled={resending} className="register-submit">
