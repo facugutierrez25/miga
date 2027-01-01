@@ -2,6 +2,7 @@ import MealSheet from './plan/MealSheet'
 import PlanImportSheet from './plan/PlanImportSheet'
 import Skeleton, { LoadingSkeleton } from '../components/Skeleton'
 import { groupColor } from '../groupColors'
+import { formatPortions } from '../components/crumbSlots'
 import { lazy, Suspense, useContext, useCallback, useEffect, useRef, useState } from 'react'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { UNSAFE_DataRouterContext, useBlocker, useLocation, useNavigate } from 'react-router-dom'
@@ -67,11 +68,6 @@ function localToPlan(meals: LocalMeal[], groups: PlanFoodGroupDto[]) {
   }
 }
 
-// Porciones con coma decimal (es-UY).
-function formatPortion(value: number) {
-  return String(value).replace('.', ',')
-}
-
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 function formatMealDays(days?: number[] | null) {
   if (!days?.length || days.length === 7) return ''
@@ -120,7 +116,7 @@ function PlanDetailModal({ plan, onClose }: { plan: PlanSummaryDto; onClose: () 
                   const color = groupColor(g, plan.foodGroups.indexOf(g))
                   return (
                     <span key={p.foodGroupId} className="porcion-chip" style={{ '--chip-dot': color } as React.CSSProperties}>
-                      <span className="porcion-chip__num">{formatPortion(Number(p.portions))}</span>
+                      <span className="porcion-chip__num">{formatPortions(Number(p.portions))}</span>
                       {g.name}
                     </span>
                   )
@@ -443,7 +439,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
                     <span className="plan-portions" id={`plan-meal-portions-${i}`}>
                       {mealGroups.length ? mealGroups.map(g => <span key={g.id} className="plan-portion" id={`plan-meal-group-${i}-${g.id}`}
                         style={{ '--chip-dot': groupColor(g, groups.indexOf(g)) } as React.CSSProperties}>
-                        {formatPortion(meal.portions[g.id])} {g.name}
+                        {formatPortions(meal.portions[g.id])} {g.name}
                       </span>) : <span>Sin porciones</span>}
                     </span>
                   </button>
@@ -467,7 +463,7 @@ function PlanEditor({ initialPlan, loading, loadError, retry, tab, setTab }: {
                   const total = todayMeals.reduce((sum, meal) => sum + (meal.portions[g.id] ?? 0), 0)
                   return <div key={g.id}>
                     <span className="plan-portion" style={{ '--chip-dot': groupColor(g, index) } as React.CSSProperties}>{g.name}</span>
-                    <strong>{formatPortion(total)}</strong>
+                    <strong>{formatPortions(total)}</strong>
                   </div>
                 })}</div>
               </section>

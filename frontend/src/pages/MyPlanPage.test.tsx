@@ -450,3 +450,19 @@ test('guardar y recargar el plan serializa pulsaciones simultáneas', async () =
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Editar Desayuno' })).toBeEnabled()
 })
+
+test('muestra la suma de décimas del plan sin residuos de coma flotante', async () => {
+  mockGetMyPlan.mockResolvedValue({
+    ...planWithGroups,
+    meals: [
+      { ...planWithGroups.meals[0], name: 'Desayuno', weekdays: null, portions: [{ foodGroupId: 1, portions: 0.1 }] },
+      { ...planWithGroups.meals[0], name: 'Cena', displayOrder: 2, weekdays: null, portions: [{ foodGroupId: 1, portions: 0.2 }] },
+    ],
+  })
+  render(<MemoryRouter><MyPlanPage /></MemoryRouter>)
+  expect(await screen.findByRole('button', { name: 'Editar Desayuno' })).toHaveTextContent('0,1 Proteínas')
+  expect(screen.getByRole('button', { name: 'Editar Cena' })).toHaveTextContent('0,2 Proteínas')
+  fireEvent.click(screen.getByRole('button', { name: 'Tu día completo' }))
+  const total = document.querySelector('#plan-totals-panel > div strong')
+  expect(total?.textContent).toBe('0,3')
+})

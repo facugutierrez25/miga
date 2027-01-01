@@ -30,3 +30,28 @@ test('la demo conserva la distinción entre comidas planificadas y opcionales en
   expect(screen.getByText('Opcional', { selector: '.status-chip' })).toBeVisible()
   expect(save).not.toHaveBeenCalled()
 })
+
+test('la demo muestra décimas con coma y el mismo texto de comidas sin porciones', () => {
+  const person: DemoPerson = {
+    name: 'Sofía Ejemplo',
+    meals: [
+      { name: 'Desayuno', time: '08:00', portions: [{ group: 'Verduras', portions: 0.1 }, { group: 'Frutas', portions: 0 }] },
+      { name: 'Cena', time: '20:00', portions: [{ group: 'Verduras', portions: 0.2 }] },
+      { name: 'Extra', time: '22:00', portions: [{ group: 'Verduras', portions: 0 }] },
+    ],
+    records: [],
+  }
+  const save = vi.fn()
+  render(<MemoryRouter><DemoPersonView person={person} busy={false} configure={vi.fn()} save={save} /></MemoryRouter>)
+  const desayuno = screen.getByRole('region', { name: 'Desayuno' })
+  expect(within(desayuno).getByText('0,1 Verduras')).toBeVisible()
+  expect(within(desayuno).queryByText('0 Frutas')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Extra, 22:00: opcional' }))
+  expect(screen.getByText('Para lo que comas fuera de las comidas de tu plan.')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Mi plan' }))
+  expect(screen.getByRole('button', { name: /Desayuno/ })).toHaveTextContent('0,1 Verduras')
+  expect(screen.getByRole('button', { name: /Extra/ })).toHaveTextContent('Sin porciones')
+  fireEvent.click(screen.getByRole('button', { name: 'Tu día completo' }))
+  expect(document.querySelector('.plan-totals strong')?.textContent).toBe('0,3')
+  expect(save).not.toHaveBeenCalled()
+})
