@@ -12,7 +12,7 @@ import {
   openResolution,
   mockResolution,
 } from './test-utils'
-import { screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import { vi, test, expect } from 'vitest'
 import { searchCatalog } from '../../api/planRules'
 import * as recordsApi from '../../api/records'
@@ -156,4 +156,46 @@ test('al volver sin resolver desde Hoy, devuelve primero el foco a la opción y 
   expect(screen.getByRole('button', { name: 'Decime qué es «milanesa rara»' })).toHaveFocus()
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
   expect(trigger).toHaveFocus()
+})
+
+test('serializa dos correcciones simultáneas y permite reintentar sin perder la elección', async () => {
+  mockResolution()
+  vi.mocked(searchCatalog).mockResolvedValue([])
+  let reject!: (error: Error) => void
+  vi.mocked(recordsApi.resolveItem).mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail }))
+  await openResolution()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Usar siempre' }))
+  const flexible = screen.getByRole('button', { name: 'Comida flexible' })
+  const notCounted = screen.getByRole('button', { name: 'No cuenta' })
+  act(() => { flexible.click(); notCounted.click() })
+  expect(recordsApi.resolveItem).toHaveBeenCalledTimes(1)
+  expect(recordsApi.resolveItem).toHaveBeenLastCalledWith('tok', expect.any(String), 501, { kind: 'FLEXIBLE', remember: false })
+  expect(notCounted).toBeDisabled()
+  await act(async () => reject(new Error('Sin conexión')))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar')
+  expect(screen.getByRole('checkbox', { name: 'Usar siempre' })).not.toBeChecked()
+  expect(flexible).toBeEnabled()
+  fireEvent.click(flexible)
+  expect(await screen.findByText('«milanesa rara»: comida flexible. Solo esta comida.')).toBeVisible()
+  expect(recordsApi.resolveItem).toHaveBeenCalledTimes(2)
+})
+
+test('Deshacer no repite la solicitud y conserva el botón si falla', async () => {
+  const resolved = mockResolution()
+  vi.mocked(searchCatalog).mockResolvedValue([])
+  await openResolution()
+  fireEvent.click(screen.getByRole('button', { name: 'Comida flexible' }))
+  const undo = await screen.findByRole('button', { name: 'Deshacer' })
+  let reject!: (error: Error) => void
+  vi.mocked(recordsApi.undoResolveItem).mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail }))
+  act(() => { undo.click(); undo.click() })
+  expect(recordsApi.undoResolveItem).toHaveBeenCalledTimes(1)
+  expect(undo).toBeDisabled()
+  await act(async () => reject(new Error('Sin conexión')))
+  expect(await screen.findByText('No se pudo deshacer. Probá de nuevo.')).toBeVisible()
+  expect(undo).toBeEnabled()
+  vi.mocked(recordsApi.undoResolveItem).mockResolvedValue({ status: 'REGISTRADA', replacedItemIds: [resolved.id], items: [unknownFood] })
+  fireEvent.click(undo)
+  expect(await screen.findByText('Corrección deshecha.')).toBeVisible()
+  expect(recordsApi.undoResolveItem).toHaveBeenCalledTimes(2)
 })

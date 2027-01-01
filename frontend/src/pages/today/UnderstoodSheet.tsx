@@ -26,6 +26,7 @@ export function UnderstoodSheet({ open, onClose, headingRef, fallbackRef, mealId
   const [banner, setBanner] = useState('')
   const [undo, setUndo] = useState<ResolveUndoDto | null>(null)
   const [undoError, setUndoError] = useState(false)
+  const undoPending = useRef(false)
   const returnId = useRef<number | null>(null)
   const buttons = useRef(new Map<number, HTMLButtonElement>())
   function back() { if (!saving) onSelect(null) }
@@ -65,13 +66,15 @@ export function UnderstoodSheet({ open, onClose, headingRef, fallbackRef, mealId
             onSelect(null)
           }} /> : <>
           {banner && <div className="resolve-notice"><p role="status">{banner}</p>{undo && <button type="button" disabled={saving} onClick={async () => {
+            if (undoPending.current) return
+            undoPending.current = true
             setSaving(true); setUndoError(false)
             try {
               onPatched(await undoResolveItem(token, date, undo)); setUndo(null); setBanner('Corrección deshecha.')
               headingRef.current?.focus()
             }
             catch { setUndoError(true) }
-            finally { setSaving(false) }
+            finally { undoPending.current = false; setSaving(false) }
           }}>Deshacer</button>}</div>}
           {undoError && <p role="alert">No se pudo deshacer. Probá de nuevo.</p>}
           <p className="muted sm">Corregí esta comida. «Usar siempre» guarda una equivalencia para próximas anotaciones, sin cambiar las porciones de tu plan.</p>
