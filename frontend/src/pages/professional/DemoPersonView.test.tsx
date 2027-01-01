@@ -55,3 +55,28 @@ test('la demo muestra décimas con coma y el mismo texto de comidas sin porcione
   expect(document.querySelector('.plan-totals strong')?.textContent).toBe('0,3')
   expect(save).not.toHaveBeenCalled()
 })
+
+test('la demo muestra la fecha histórica y permite volver a Hoy sin perder borradores por día', () => {
+  const person: DemoPerson = {
+    name: 'Sofía Ejemplo',
+    meals: [{ name: 'Desayuno', time: '08:00', portions: [{ group: 'Verduras', portions: 1 }] }],
+    records: [],
+  }
+  const save = vi.fn()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2027-01-01T14:00:00'))
+  try {
+    render(<MemoryRouter><DemoPersonView person={person} busy={false} configure={vi.fn()} save={save} /></MemoryRouter>)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'borrador de hoy' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Día anterior' }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('jueves, 31 de diciembre de 2026')
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'borrador de ayer' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a hoy' }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hola, Sofía')
+    expect(screen.getByRole('textbox')).toHaveValue('borrador de hoy')
+    expect(screen.queryByRole('button', { name: 'Volver a hoy' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Día anterior' }))
+    expect(screen.getByRole('textbox')).toHaveValue('borrador de ayer')
+    expect(save).not.toHaveBeenCalled()
+  } finally { vi.useRealTimers() }
+})

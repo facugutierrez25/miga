@@ -32,6 +32,7 @@
 }
 
 .semana-nav__btn {
+  flex: 0 0 44px;
   width: 44px;
   height: 44px;
   display: grid;
@@ -58,6 +59,8 @@
 }
 
 .semana-nav__title {
+  min-width: 0;
+  text-align: center;
   font-size: var(--fs-sm);
   font-weight: 500;
 }

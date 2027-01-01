@@ -300,7 +300,7 @@ test('el resumen cuenta cuatro comidas con porciones hasta hoy, sin Extra ni dí
   expect(within(detail).getByText('Opcional', { selector: '.status-chip' })).toBeVisible()
   expect(within(detail).getByRole('group', { name: /Agua: 500 ml/ })).toBeInTheDocument()
   expect(within(detail).queryByText('Flexibles')).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Ir a Hoy' })).toHaveAttribute('href', '/hoy?fecha=2026-10-26')
+  expect(screen.getByRole('link', { name: 'Ir a Hoy' })).toHaveAttribute('href', '/hoy')
   fireEvent.click(card.querySelector('.semana-tarjeta__celda')!)
   expect(screen.getByRole('link', { name: 'Abrir este día para anotar o corregir' }))
     .toHaveAttribute('href', '/hoy?fecha=2026-10-25')
@@ -605,4 +605,13 @@ test('una vista previa de exportación abierta no cambia de semana a medianoche'
   expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-10-26')
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-11-02')
+})
+
+test('distingue los años cuando la semana cruza diciembre y enero o pertenece al año anterior', () => {
+  mockWeeksByDate()
+  vi.mocked(useNow).mockReturnValue(new Date('2027-01-01T12:00:00'))
+  render(<WeekPage />)
+  expect(screen.getByText('28 de diciembre al 3 de enero · 2026–2027')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Semana anterior' }))
+  expect(screen.getByText('21 al 27 de diciembre · 2026')).toBeVisible()
 })

@@ -60,6 +60,14 @@ function formatRange(start: string, end: string): string {
   return `${startDay} de ${SPANISH_MONTHS[s.getMonth()]} al ${endDay} de ${SPANISH_MONTHS[e.getMonth()]}`
 }
 
+function navigationRange(start: string, end: string, today: string): string {
+  const range = formatRange(start, end)
+  const startYear = start.slice(0, 4)
+  const endYear = end.slice(0, 4)
+  if (startYear !== endYear) return `${range} · ${startYear}–${endYear}`
+  return startYear === today.slice(0, 4) ? range : `${range} · ${startYear}`
+}
+
 function fmtN(n: number): string {
   return n.toLocaleString('es-UY', { useGrouping: false, maximumFractionDigits: 2 })
 }
@@ -192,7 +200,7 @@ export function DayDetail({ day, week, todayISO, openDay }: DayDetailProps) {
         </section>}
         {openDay ? <button type="button" className="semana-dia__abrir" onClick={() => openDay(day.date)}>
           {isToday ? 'Ir a Hoy' : 'Abrir este día'}
-        </button> : <Link className="semana-dia__abrir" to={`/hoy?fecha=${day.date}`}>
+        </button> : <Link className="semana-dia__abrir" to={isToday ? '/hoy' : `/hoy?fecha=${day.date}`}>
           {isToday ? 'Ir a Hoy' : 'Abrir este día para anotar o corregir'}
         </Link>}
       </>}
@@ -440,7 +448,7 @@ export default function WeekPage() {
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12 5l-5 5 5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
           <span className="semana-nav__title">
-            {formatRange(week?.weekStart ?? refDate, week?.weekEnd ?? addDays(refDate, 6))}
+            {navigationRange(week?.weekStart ?? refDate, week?.weekEnd ?? addDays(refDate, 6), today)}
           </span>
           <button
             className="semana-nav__btn"
