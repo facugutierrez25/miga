@@ -7,7 +7,7 @@ import type { MealDayDto, MealStatusCode } from '../../api/records'
 import type { WeekSummaryDto } from '../../api/week'
 import { GROUP_PALETTE } from '../../groupColors'
 import { portionDifferenceText } from '../../lib/mealStatus'
-import type { CrumbRow } from '../../components/crumbSlots'
+import { formatPortions, type CrumbRow } from '../../components/crumbSlots'
 import { DayStrip } from '../today/DayStrip'
 import { DayDetail, WeekCard, WeekSheet } from '../WeekPage'
 import { MealRecordsView } from '../ProfessionalPage'
@@ -96,7 +96,7 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
         <section className="comida" aria-label={active.name}>
           <div className="comida__cab"><h2>{active.name}</h2><span className="comida__hora">{active.time}</span><StatusChip status={mealStatus(person,mealIndex,dayAgo)} planned={active.portions.some(p=>p.portions>0)}/></div>
           <div className="nota-body">
-            {(!activeRecord||draft!==null)&&<p className="toca" aria-label="Te toca">{active.portions.map(p=><span key={p.group}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(p.group)].token})`}}/>{p.portions} {p.group}</span>)}</p>}
+            {(!activeRecord||draft!==null)&&<p className="toca" aria-label="Te toca">{active.portions.some(p=>p.portions>0)?active.portions.filter(p=>p.portions>0).map(p=><span key={p.group}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(p.group)].token})`}}/>{formatPortions(p.portions)} {p.group}</span>):'Para lo que comas fuera de las comidas de tu plan.'}</p>}
             {activeRecord&&draft===null?<><p className="comida__texto">{activeRecord.noteText}</p>{activeRecord.items.length===0&&<p className="accreditation-muted">Anotación guardada, sin alimentos confirmados.</p>}<ul className="dif">
               {DEMO_GROUPS.map(g=>{const delta=Math.round(10*((activeRecord.items.filter(i=>i.group===g).reduce((s,i)=>s+(i.portions??0),0))-(active.portions.find(p=>p.group===g)?.portions??0)))/10
                 return delta!==0&&activeRecord.items.length>0?<li key={g}><i className="nota-item__dot" aria-hidden="true" style={{background:`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(g)].token})`}}/>{portionDifferenceText(Math.abs(delta),g,delta>0)}</li>:null})}
@@ -130,10 +130,10 @@ export function DemoPersonView({ person, configure, save, busy, startInPlan=fals
         <DayDetail day={week.days.find(d=>d.date===selectedDate)!} week={week} todayISO={date} openDay={()=>setScreen('today')}/></>:<WeekSheet week={week} todayISO={date}/>}
     </div></div>:<div className="mi-plan-page"><header className="mi-plan-header"><h1 className="mi-plan-header__title">Mi plan</h1></header><div className="mi-plan-body">
       <p className="plan-updated">Actualizado el {demoDay(date,6)}</p><section className="plan-section"><h2>Tus comidas</h2><p className="plan-hint">Tocá una comida para editarla.</p>
-      <div className="meal-list">{person.meals.map((m,i)=><button type="button" className="plan-comida" key={i} disabled={busy} onClick={()=>configure(i)}><span className="plan-meal-heading"><strong>{m.name}</strong><span className="plan-meal-meta">{m.time}</span></span><span className="plan-chevron" aria-hidden="true">›</span><span className="plan-portions">{m.portions.map(p=><span key={p.group} className="plan-portion" style={{'--chip-dot':`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(p.group)].token})`} as CSSProperties}>{p.portions} {p.group}</span>)}</span></button>)}
+      <div className="meal-list">{person.meals.map((m,i)=><button type="button" className="plan-comida" key={i} disabled={busy} onClick={()=>configure(i)}><span className="plan-meal-heading"><strong>{m.name}</strong><span className="plan-meal-meta">{m.time}</span></span><span className="plan-chevron" aria-hidden="true">›</span><span className="plan-portions">{m.portions.some(p=>p.portions>0)?m.portions.filter(p=>p.portions>0).map(p=><span key={p.group} className="plan-portion" style={{'--chip-dot':`var(${GROUP_PALETTE[DEMO_GROUPS.indexOf(p.group)].token})`} as CSSProperties}>{formatPortions(p.portions)} {p.group}</span>):<span>Sin porciones</span>}</span></button>)}
       <button type="button" className="btn-agregar" disabled={busy||person.meals.length>=8} onClick={()=>configure(person.meals.length)}>+ Agregar comida</button></div></section>
       <section className="plan-section"><h2 className="plan-totals-title"><button type="button" aria-expanded={totals} onClick={()=>setTotals(v=>!v)}>Tu día completo<span className="plan-chevron" aria-hidden="true">{totals?'⌄':'›'}</span></button></h2>
-      {totals&&<div className="plan-totals">{rows.map(r=><div key={r.id}><span className="plan-portion" style={{'--chip-dot':r.color} as CSSProperties}>{r.name}</span><strong>{r.total}</strong></div>)}</div>}</section>
+      {totals&&<div className="plan-totals">{rows.map(r=><div key={r.id}><span className="plan-portion" style={{'--chip-dot':r.color} as CSSProperties}>{r.name}</span><strong>{formatPortions(r.total)}</strong></div>)}</div>}</section>
     </div></div>}
   </section>
 }

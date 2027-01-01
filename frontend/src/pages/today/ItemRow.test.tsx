@@ -13,7 +13,7 @@ import {
 } from './test-utils'
 import * as recordsApi from '../../api/records'
 import { ItemOrigin } from '../../api/records'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import { vi, test, expect } from 'vitest'
 import { ItemRow } from './ItemRow'
 
@@ -405,4 +405,71 @@ test('alimentos simples y compuestos mantienen Corregir en el mismo carril, con 
   expect(screen.getByRole('button', { name: 'Menos porciones de Fruta' }).closest('.nota-item__linea')).toHaveClass('nota-item__linea--editing')
   expect(recordsApi.patchItem).not.toHaveBeenCalled()
   expect(recordsApi.removeItem).not.toHaveBeenCalled()
+})
+
+test('una corrección de porciones pendiente impide enviar una segunda corrección', async () => {
+  const item = removableItems[0]
+  const onPatched = vi.fn()
+  let reject!: (error: Error) => void
+  vi.mocked(recordsApi.patchItem).mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail }))
+  render(<ItemRow item={item} date="2025-01-01" token="tok" groupsMap={{ 1: { name: 'Proteínas', token: 'red' } }} onPatched={onPatched} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Corregir leche' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Más porciones de leche' }))
+  const done = screen.getByRole('button', { name: 'Listo' })
+  const flex = screen.getByRole('button', { name: 'Contar como comida flexible' })
+  act(() => { done.click(); flex.click() })
+  expect(recordsApi.patchItem).toHaveBeenCalledExactlyOnceWith('tok', '2025-01-01', item.id, { portions: 1.5, saveAsRule: false })
+  expect(flex).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Más porciones de leche' })).toBeDisabled()
+  await act(async () => reject(new Error('Sin conexión')))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar la corrección.')
+  expect(screen.getByLabelText('Porciones de leche')).toHaveTextContent('1,5')
+  expect(done).toBeEnabled()
+  const result = { status: 'REGISTRADA' as const, replacedItemIds: [item.id], items: [{ ...item, portions: 1.5 }] }
+  vi.mocked(recordsApi.patchItem).mockResolvedValue(result)
+  fireEvent.click(done)
+  await waitFor(() => expect(onPatched).toHaveBeenCalledExactlyOnceWith(result))
+  expect(recordsApi.patchItem).toHaveBeenCalledTimes(2)
+})
+
+test('repartir en grupos conserva las selecciones hasta finalizar el guardado', async () => {
+  const item = removableItems[0]
+  const onPatched = vi.fn()
+  let reject!: (error: Error) => void
+  vi.mocked(recordsApi.patchItem).mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail }))
+  render(<ItemRow item={item} date="2025-01-01" token="tok" groupsMap={{ 1: { name: 'Proteínas', token: 'red' }, 2: { name: 'Verduras', token: 'green' } }} onPatched={onPatched} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Corregir leche' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Repartir en varios grupos' }))
+  const form = screen.getByRole('group', { name: 'Repartir leche en grupos' })
+  const secondGroup = within(form).getByRole('combobox', { name: 'Grupo 2' })
+  fireEvent.change(secondGroup, { target: { value: '2' } })
+  const save = within(form).getByRole('button', { name: 'Guardar' })
+  act(() => { save.click(); save.click() })
+  expect(recordsApi.patchItem).toHaveBeenCalledTimes(1)
+  expect(secondGroup).toBeDisabled()
+  expect(within(form).getByRole('spinbutton', { name: 'Porciones del grupo 2' })).toBeDisabled()
+  expect(within(form).getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+  await act(async () => reject(new Error('Sin conexión')))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar la corrección.')
+  expect(secondGroup).toHaveValue('2')
+  expect(secondGroup).toBeEnabled()
+  expect(save).toBeEnabled()
+})
+
+test('bloquea la corrección si la comida está guardando o necesita recargarse', () => {
+  const props = { item: removableItems[0], date: '2025-01-01', token: 'tok', groupsMap: { 1: { name: 'Proteínas', token: 'red' } }, onPatched: vi.fn() }
+  const { rerender } = render(<ItemRow {...props} removing />)
+  expect(screen.getByRole('button', { name: 'Corregir leche' })).toBeDisabled()
+  rerender(<ItemRow {...props} removing={false} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Corregir leche' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Más porciones de leche' }))
+  rerender(<ItemRow {...props} removing />)
+  expect(screen.getByRole('button', { name: 'Más porciones de leche' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Listo' })).toBeDisabled()
+  expect(screen.getByRole('checkbox', { name: 'Usar siempre' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Repartir en varios grupos' })).toBeDisabled()
+  expect(recordsApi.patchItem).not.toHaveBeenCalled()
+  rerender(<ItemRow {...props} removing={false} />)
+  expect(screen.getByLabelText('Porciones de leche')).toHaveTextContent('1,5')
+  expect(screen.getByRole('button', { name: 'Listo' })).toBeEnabled()
 })
