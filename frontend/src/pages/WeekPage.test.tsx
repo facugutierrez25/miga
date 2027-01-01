@@ -6,6 +6,7 @@ import { vi, test, expect, afterEach } from 'vitest'
 import WeekPage from './WeekPage'
 import * as api from '../api/week'
 import { useWeek } from '../hooks/useWeek'
+import { useNow } from '../hooks/useNow'
 const render = (ui: ReactElement) => renderBase(<MemoryRouter>{ui}</MemoryRouter>)
 
 const defaultUseWeek = vi.mocked(useWeek).getMockImplementation()!
@@ -13,9 +14,10 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.mocked(useWeek).mockImplementation(defaultUseWeek)
+  vi.mocked(useNow).mockReturnValue(new Date('2026-10-26T12:00:00'))
 })
 
-vi.mock('../hooks/useNow', () => ({ useNow: () => new Date('2026-10-26T12:00:00') }))
+vi.mock('../hooks/useNow', () => ({ useNow: vi.fn(() => new Date('2026-10-26T12:00:00')) }))
 
 vi.mock('../auth/authTypes', () => ({ useAuth: () => ({ token: 'tok', email: 'user@miga.uy' }) }))
 vi.mock('../hooks/useWeek', () => ({ useWeek: vi.fn(() => ({
@@ -548,4 +550,59 @@ test('explica el guion si un hábito no correspondía a un día de la semana', (
   ] } })
   render(<WeekPage />)
   expect(screen.getByText('No toca ese día')).toBeVisible()
+})
+
+// En una PWA abierta durante el fin de semana, useNow cambia al volver al frente.
+function mockWeeksByDate() {
+  const base = defaultUseWeek('tok', 'user@miga.uy', '2026-10-26')
+  vi.mocked(useWeek).mockImplementation((_token, _email, date) => {
+    const end = new Date(date + 'T12:00:00Z')
+    end.setUTCDate(end.getUTCDate() + 6)
+    return { ...base, data: { ...base.data!, weekStart: date, weekEnd: end.toISOString().slice(0, 10),
+      days: [{ ...base.data!.days[0], date }] } }
+  })
+}
+
+test('al retomar la app el lunes, Semana sigue la semana actual sin recargar la página', () => {
+  mockWeeksByDate()
+  vi.mocked(useNow).mockReturnValue(new Date('2026-11-01T23:59:00'))
+  const { rerender } = render(<WeekPage />)
+  expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-10-26')
+  vi.mocked(useNow).mockReturnValue(new Date('2026-11-02T08:00:00'))
+  rerender(<MemoryRouter><WeekPage /></MemoryRouter>)
+  expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-11-02')
+  expect(screen.getByRole('button', { name: 'Semana siguiente' })).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByRole('button', { name: /lunes, 2 de noviembre de 2026, hoy/ })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByRole('button', { name: 'Volver a esta semana' })).not.toBeInTheDocument()
+})
+
+test('no cambia la semana que estaba consultando; permite volver a la actual en un toque', () => {
+  mockWeeksByDate()
+  vi.mocked(useNow).mockReturnValue(new Date('2026-11-01T23:59:00'))
+  const { rerender } = render(<WeekPage />)
+  fireEvent.click(screen.getByRole('button', { name: 'Semana anterior' }))
+  expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-10-19')
+  vi.mocked(useNow).mockReturnValue(new Date('2026-11-02T08:00:00'))
+  rerender(<MemoryRouter><WeekPage /></MemoryRouter>)
+  expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-10-19')
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a esta semana' }))
+  expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-11-02')
+  expect(screen.queryByRole('button', { name: 'Volver a esta semana' })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Semana' })).toHaveFocus()
+})
+
+test('una vista previa de exportación abierta no cambia de semana a medianoche', async () => {
+  mockWeeksByDate()
+  vi.mocked(useNow).mockReturnValue(new Date('2026-11-01T23:59:00'))
+  const { rerender } = render(<WeekPage />)
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir resumen breve' }))
+  const field = screen.getByRole('textbox', { name: 'Resumen para compartir' })
+  expect((field as HTMLTextAreaElement).value).toContain('26 de octubre al 1 de noviembre')
+  vi.mocked(useNow).mockReturnValue(new Date('2026-11-02T08:00:00'))
+  rerender(<MemoryRouter><WeekPage /></MemoryRouter>)
+  expect((screen.getByRole('textbox', { name: 'Resumen para compartir' }) as HTMLTextAreaElement).value).toContain('26 de octubre al 1 de noviembre')
+  expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-10-26')
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  expect(useWeek).toHaveBeenLastCalledWith('tok', 'user@miga.uy', '2026-11-02')
 })
