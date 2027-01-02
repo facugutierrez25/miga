@@ -31,10 +31,18 @@ function moveDay(day: string, by: number) {
   return date.toISOString().slice(0, 10)
 }
 
-function dateLabel(day: string) {
+function dateLabel(day: string, includeYear = day.slice(0, 4) !== dayInUruguay().slice(0, 4)) {
   return new Date(day + 'T12:00:00Z').toLocaleDateString('es-UY', {
-    day: 'numeric', month: 'long', timeZone: 'America/Montevideo',
+    day: 'numeric', month: 'long', timeZone: 'America/Montevideo', ...(includeYear ? { year: 'numeric' } : {}),
   })
+}
+
+function periodLabel(days: SummaryDay[]) {
+  const dates = days.map(day => day.date).sort()
+  const first = dates[0], last = dates[dates.length - 1]
+  if (first === last) return dateLabel(first)
+  const includeYear = first.slice(0, 4) !== last.slice(0, 4) || first.slice(0, 4) !== dayInUruguay().slice(0, 4)
+  return `${dateLabel(first, includeYear)} al ${dateLabel(last, includeYear)}`
 }
 
 function amount(value: number) {
@@ -55,6 +63,19 @@ function dayShort(day: string) {
 export function PatientAvatar({ link }: { link: PatientLink }) {
   const initial = Array.from(linkName(link))[0]?.toLocaleUpperCase('es-UY') ?? 'P'
   return <span className="pro-avatar" aria-hidden="true">{initial}</span>
+}
+
+export function PatientDetailHeader({ link, focusRequest, onBack, verified = false }: {
+  link: PatientLink; focusRequest: number; onBack: () => void; verified?: boolean
+}) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { heading.current?.focus() }, [focusRequest])
+  return <header className="pro-detail-header">
+    <PatientAvatar link={link} />
+    <div><h2 ref={heading} tabIndex={-1}>{linkName(link)}</h2><p className="pro-muted">Información compartida</p></div>
+    {verified && <span className="pro-active-badge">Vínculo activo</span>}
+    <button type="button" className="pro-detail-back" onClick={onBack}>Volver a pacientes</button>
+  </header>
 }
 
 function emptyState() {
@@ -86,15 +107,16 @@ export function PlanView({ data }: { data: CurrentPlan }) {
   const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
   return <div className="pro-section">
     <div className="pro-section-intro"><h3>Plan alimentario</h3><p className="pro-muted">Vigente desde el {dateLabel(plan.createdAt)}{plan.mode === 'LIBRE' ? ' · Libre' : ''}</p></div>
-    {plan.meals.length === 0 ? <p>Sin comidas definidas.</p> : plan.meals.map((meal, index) => (
-      <article className="pro-item" key={index}>
+    {plan.meals.length === 0 ? <p>Sin comidas definidas.</p> : plan.meals.map((meal, index) => {
+      const schedule = [meal.suggestedTime?.slice(0, 5), meal.weekdays?.map(d => weekdays[d - 1]).join(', ')].filter(Boolean).join(' · ')
+      return <article className="pro-item" key={index}>
         <h3>{meal.name}</h3>
-        <p className="pro-muted">{meal.suggestedTime?.slice(0, 5)}{meal.weekdays?.length ? ' · ' + meal.weekdays.map(d => weekdays[d - 1]).join(', ') : ''}</p>
+        {schedule && <p className="pro-muted">{schedule}</p>}
         <ul className="pro-portions">
           {meal.portions.map((portion, i) => <li key={i}><span>{portion.group}</span><strong>{portions(portion.portions)}</strong></li>)}
         </ul>
       </article>
-    ))}
+    })}
   </div>
 }
 
@@ -111,7 +133,7 @@ export function SummaryView({ data }: { data: SummaryDay[] }) {
     <div className="pro-summary-overview">
       <div>
         <h3>Registros del período</h3>
-        <p className="pro-muted">Porciones por día.</p>
+        <p className="pro-muted">{periodLabel(data)}</p>
       </div>
       <div className="pro-coverage">
         <span className="pro-coverage-number">{registered}<small>/{data.length}</small></span>
@@ -152,20 +174,28 @@ export function SummaryView({ data }: { data: SummaryDay[] }) {
 
 export function MealRecordsView({ data }: { data: MealRecord[] }) {
   if (!data.length) return emptyState()
+  const days = new Map<string, MealRecord[]>()
+  for (const record of data) {
+    const records = days.get(record.date)
+    if (records) records.push(record)
+    else days.set(record.date, [record])
+  }
   return <div className="pro-section">
     <div className="pro-section-intro"><h3>Anotaciones de comidas</h3><p className="pro-muted">Texto original y alimentos confirmados.</p></div>
-    {data.map((record, index) => <article className="pro-item" key={index}>
-      <p className="pro-muted">{dateLabel(record.date)}</p>
-      <h3>{record.meal}</h3>
-      {record.noteText && <div className="pro-note"><span className="pro-note-label">Anotación original</span><p>{record.noteText}</p></div>}
-      {record.items.length > 0 ? <ul className="pro-entries">
-        {record.items.map((item, i) => <li key={i}>
-          <strong>{item.food}</strong>
-          <span>{amount(item.quantity)} {item.unit ?? ''}{item.group ? ` · ${item.group}` : ''}{item.portions !== null ? ` · ${portions(item.portions)}` : ''}</span>
-          {item.userDefined && <small>Definido por el paciente</small>}
-        </li>)}
-      </ul> : <p className="pro-muted">No hay alimentos confirmados para esta anotación.</p>}
-    </article>)}
+    {Array.from(days, ([date, records]) => <section className="pro-record-day" key={date} aria-label={dateLabel(date)}>
+      <h3><time dateTime={date}>{dateLabel(date)}</time></h3>
+      {records.map((record, index) => <article className="pro-item" key={index}>
+        <h4>{record.meal}</h4>
+        {record.noteText && <div className="pro-note"><span className="pro-note-label">Anotación original</span><p>{record.noteText}</p></div>}
+        {record.items.length > 0 ? <ul className="pro-entries">
+          {record.items.map((item, i) => <li key={i}>
+            <strong>{item.food}</strong>
+            <span>{amount(item.quantity)} {item.unit ?? ''}{item.group ? ` · ${item.group}` : ''}{item.portions !== null ? ` · ${portions(item.portions)}` : ''}</span>
+            {item.userDefined && <small>Definido por el paciente</small>}
+          </li>)}
+        </ul> : <p className="pro-muted">No hay alimentos confirmados para esta anotación.</p>}
+      </article>)}
+    </section>)}
   </div>
 }
 
@@ -192,7 +222,7 @@ function PrivateSection({ token, link, tab, from, to, denied }: {
   return <MealRecordsView data={data.value} />
 }
 
-function PatientDetail({ token, initial, denied }: { token: string; initial: PatientLink; denied: () => void }) {
+function PatientDetail({ token, initial, denied, focusRequest, onBack }: { token: string; initial: PatientLink; denied: () => void; focusRequest: number; onBack: () => void }) {
   const [link, setLink] = useState<PatientLink | null>(null)
   const [tab, setTab] = useState<Tab | null>(null)
   const today = dayInUruguay()
@@ -237,11 +267,7 @@ function PatientDetail({ token, initial, denied }: { token: string; initial: Pat
   const validRange = !!from && !!to && from >= link.recordsFrom && to <= today && to >= from && to <= moveDay(from, 6)
   const available = link.recordsFrom <= today
   return <section className="pro-card pro-detail" aria-label="Ficha del paciente">
-    <header className="pro-detail-header">
-      <PatientAvatar link={link} />
-      <div><h2>{linkName(link)}</h2><p className="pro-muted">Información compartida</p></div>
-      <span className="pro-active-badge">Vínculo activo</span>
-    </header>
+    <PatientDetailHeader link={link} focusRequest={focusRequest} onBack={onBack} verified />
     {!tabs.length && <p className="pro-muted">Todavía no comparte plan ni registros. El vínculo no da acceso a esa información.</p>}
     {tabs.length > 0 && <nav className="pro-tabs" aria-label="Información compartida">
       {tabs.map(t => <button type="button" key={t.tab} aria-pressed={tab === t.tab} onClick={() => setTab(t.tab)}>{t.label}</button>)}
@@ -266,6 +292,14 @@ function PatientDetail({ token, initial, denied }: { token: string; initial: Pat
 export function ProfessionalDashboard({ token }: { token: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [selected, setSelected] = useState<PatientLink | null>(null)
+  const [focusRequest, setFocusRequest] = useState(0)
+  const selectedTrigger = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => { if (!selected) selectedTrigger.current = null }, [selected])
+  function returnToPatients() {
+    setSelected(null)
+    if (selectedTrigger.current?.isConnected) selectedTrigger.current.focus()
+    selectedTrigger.current = null
+  }
   const [cursor, setCursor] = useState(0)
   const [previous, setPrevious] = useState<number[]>([])
   const [revision, setRevision] = useState(0)
@@ -275,12 +309,14 @@ export function ProfessionalDashboard({ token }: { token: string }) {
   const denied = useCallback(() => {
     paused.current = true
     active.current?.abort()
+    selectedTrigger.current = null
     setSelected(null)
     setState({ kind: 'unavailable' })
   }, [])
   const reload = useCallback(() => {
     paused.current = false
     active.current?.abort()
+    selectedTrigger.current = null
     setSelected(null)
     setState({ kind: 'loading' })
     setRevision(r => r + 1)
@@ -319,6 +355,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
     function hide() {
       paused.current = true
       active.current?.abort()
+      selectedTrigger.current = null
       // Limpiar antes de que Safari congele la página en el historial.
       flushSync(() => {
         setSelected(null)
@@ -349,6 +386,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
   function paginate(next: number, back = false) {
     paused.current = false
     active.current?.abort()
+    selectedTrigger.current = null
     setSelected(null)
     setState({ kind: 'loading' })
     setPrevious(values => back ? values.slice(0, -1) : [...values, cursor])
@@ -380,7 +418,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
             : <ul className="pro-patient-list">
               {state.page.patients.map((link, index) => <li key={link.consentId}>
                 <button type="button" className="pro-patient-button" aria-label={linkName(link)} aria-describedby={`pro-shared-${index}`} aria-pressed={selected?.consentId === link.consentId}
-                  onClick={() => setSelected(link)}>
+                  onClick={event => { selectedTrigger.current = event.currentTarget; setSelected(link); setFocusRequest(n => n + 1) }}>
                   <PatientAvatar link={link} />
                   <span className="pro-patient-info"><strong>{linkName(link)}</strong><small id={`pro-shared-${index}`}>{sharedLabel(link)}</small></span>
                   <span className="pro-patient-arrow" aria-hidden="true">›</span>
@@ -392,7 +430,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
             {state.page.nextCursor !== null && <button type="button" onClick={() => paginate(state.page.nextCursor!)}>Siguiente</button>}
           </div>
         </section>
-        {selected ? <PatientDetail key={selected.consentId} token={token} initial={selected} denied={denied} />
+        {selected ? <PatientDetail key={selected.consentId} token={token} initial={selected} denied={denied} focusRequest={focusRequest} onBack={returnToPatients} />
           : <section className="pro-card pro-empty-detail" aria-label="Ficha del paciente">
               <h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona.</p>
             </section>}

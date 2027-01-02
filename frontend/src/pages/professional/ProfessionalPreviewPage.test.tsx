@@ -243,3 +243,16 @@ test('descarta sólo el borrador de demo activo sin escribir en el servidor',asy
   expect(screen.getByLabelText('¿Qué comiste?')).toHaveValue('')
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+test('la demo profesional lleva a la ficha y vuelve a la persona seleccionada', async () => {
+  render(route())
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver ejemplo de la interfaz' }))
+  const trigger = screen.getByRole('button', { name: /Sofía Martínez/ })
+  fireEvent.click(trigger)
+  expect(screen.getByRole('heading', { name: 'Sofía Martínez' })).toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a pacientes' }))
+  expect(trigger).toHaveFocus()
+  expect(trigger).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.queryByRole('heading', { name: 'Sofía Martínez' })).not.toBeInTheDocument()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
