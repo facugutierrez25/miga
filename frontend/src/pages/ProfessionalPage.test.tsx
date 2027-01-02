@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi, type Mock } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import ProfessionalPage, { ProfessionalDashboard } from './ProfessionalPage'
+import ProfessionalPage, { ProfessionalDashboard, MealRecordsView, PlanView, SummaryView } from './ProfessionalPage'
 import type { PatientLink } from '../api/professionals'
 import { useAuth } from '../auth/authTypes'
 
@@ -248,4 +248,60 @@ test('weekly summary uses one scale, distinguishes missing from zero and does no
   expect(container.querySelectorAll('.pro-bar-target')).toHaveLength(3)
   expect(container.querySelector('.pro-summary-section')).not.toHaveTextContent('%')
   expect(paths()).not.toContain(bPath + '/meal-records')
+})
+
+test('al elegir una persona enfoca su ficha y volver restaura el foco sin ampliar permisos', async () => {
+  render(<ProfessionalDashboard token="synthetic-token" />)
+  const trigger = await screen.findByRole('button', { name: 'Sofía' })
+  fireEvent.click(trigger)
+  expect(await screen.findByRole('heading', { name: 'Sofía' })).toHaveFocus()
+  await screen.findByText(record.noteText)
+  const back = screen.getByRole('button', { name: 'Volver a pacientes' })
+  back.focus()
+  await act(async () => { vi.advanceTimersByTime(15_000) })
+  expect(back).toHaveFocus()
+  fireEvent.click(back)
+  expect(trigger).toHaveFocus()
+  expect(trigger).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.queryByText(record.noteText)).not.toBeInTheDocument()
+  expect(paths()).not.toContain(aPath + '/plan')
+  expect(paths()).not.toContain(aPath + '/summary')
+  fireEvent.click(trigger)
+  expect(await screen.findByRole('heading', { name: 'Sofía' })).toHaveFocus()
+})
+
+test('agrupa las anotaciones por fecha con año histórico y conserva cada comida', () => {
+  vi.setSystemTime(new Date('2027-01-02T12:00:00Z'))
+  render(<MealRecordsView data={[
+    record, { ...record, meal: 'Cena', noteText: 'Cena sintética' },
+    { ...record, date: '2027-01-01', meal: 'Merienda', noteText: 'Merienda sintética' },
+  ]} />)
+  const past = screen.getByRole('region', { name: '27 de diciembre de 2026' })
+  expect(within(past).getByRole('heading', { name: 'Desayuno' })).toBeInTheDocument()
+  expect(within(past).getByRole('heading', { name: 'Cena' })).toBeInTheDocument()
+  expect(within(past).getAllByText('27 de diciembre de 2026')).toHaveLength(1)
+  const current = screen.getByRole('region', { name: '1 de enero' })
+  expect(within(current).getByText('Merienda sintética')).toBeInTheDocument()
+  expect(within(current).queryByText('Cena sintética')).not.toBeInTheDocument()
+})
+
+test('el plan vigente muestra el año si corresponde y no separadores sin horario', () => {
+  vi.setSystemTime(new Date('2027-01-02T12:00:00Z'))
+  render(<PlanView data={{ plan: { ...plan.plan, meals: [
+    { ...plan.plan.meals[0], suggestedTime: null, weekdays: [1,3] },
+    { ...plan.plan.meals[0], name: 'Cena', suggestedTime: null, weekdays: null },
+  ] } }} />)
+  expect(screen.getByText('Vigente desde el 1 de diciembre de 2026')).toBeInTheDocument()
+  expect(screen.getByText('Lun, Mié', { exact: true })).toBeInTheDocument()
+  expect(screen.getByRole('heading', {name:'Cena'}).parentElement?.querySelector('p')).toBeNull()
+})
+
+test('el resumen muestra las fechas reales del período, incluido el cruce de año', () => {
+  vi.setSystemTime(new Date('2027-01-02T12:00:00Z'))
+  render(<SummaryView data={[
+    { ...summary[0], date: '2026-12-31' },
+    { ...summary[0], date: '2027-01-01' },
+  ]} />)
+  expect(screen.getByText('31 de diciembre de 2026 al 1 de enero de 2027')).toBeInTheDocument()
+  expect(screen.getByTitle('31 de diciembre de 2026')).toBeInTheDocument()
 })
