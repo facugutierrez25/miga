@@ -31,10 +31,18 @@ function moveDay(day: string, by: number) {
   return date.toISOString().slice(0, 10)
 }
 
-function dateLabel(day: string) {
+function dateLabel(day: string, includeYear = day.slice(0, 4) !== dayInUruguay().slice(0, 4)) {
   return new Date(day + 'T12:00:00Z').toLocaleDateString('es-UY', {
-    day: 'numeric', month: 'long', timeZone: 'America/Montevideo',
+    day: 'numeric', month: 'long', timeZone: 'America/Montevideo', ...(includeYear ? { year: 'numeric' } : {}),
   })
+}
+
+function periodLabel(days: SummaryDay[]) {
+  const dates = days.map(day => day.date).sort()
+  const first = dates[0], last = dates[dates.length - 1]
+  if (first === last) return dateLabel(first)
+  const includeYear = first.slice(0, 4) !== last.slice(0, 4) || first.slice(0, 4) !== dayInUruguay().slice(0, 4)
+  return `${dateLabel(first, includeYear)} al ${dateLabel(last, includeYear)}`
 }
 
 function amount(value: number) {
@@ -99,15 +107,16 @@ export function PlanView({ data }: { data: CurrentPlan }) {
   const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
   return <div className="pro-section">
     <div className="pro-section-intro"><h3>Plan alimentario</h3><p className="pro-muted">Vigente desde el {dateLabel(plan.createdAt)}{plan.mode === 'LIBRE' ? ' · Libre' : ''}</p></div>
-    {plan.meals.length === 0 ? <p>Sin comidas definidas.</p> : plan.meals.map((meal, index) => (
-      <article className="pro-item" key={index}>
+    {plan.meals.length === 0 ? <p>Sin comidas definidas.</p> : plan.meals.map((meal, index) => {
+      const schedule = [meal.suggestedTime?.slice(0, 5), meal.weekdays?.map(d => weekdays[d - 1]).join(', ')].filter(Boolean).join(' · ')
+      return <article className="pro-item" key={index}>
         <h3>{meal.name}</h3>
-        <p className="pro-muted">{meal.suggestedTime?.slice(0, 5)}{meal.weekdays?.length ? ' · ' + meal.weekdays.map(d => weekdays[d - 1]).join(', ') : ''}</p>
+        {schedule && <p className="pro-muted">{schedule}</p>}
         <ul className="pro-portions">
           {meal.portions.map((portion, i) => <li key={i}><span>{portion.group}</span><strong>{portions(portion.portions)}</strong></li>)}
         </ul>
       </article>
-    ))}
+    })}
   </div>
 }
 
@@ -124,7 +133,7 @@ export function SummaryView({ data }: { data: SummaryDay[] }) {
     <div className="pro-summary-overview">
       <div>
         <h3>Registros del período</h3>
-        <p className="pro-muted">Porciones por día.</p>
+        <p className="pro-muted">{periodLabel(data)}</p>
       </div>
       <div className="pro-coverage">
         <span className="pro-coverage-number">{registered}<small>/{data.length}</small></span>
@@ -165,20 +174,28 @@ export function SummaryView({ data }: { data: SummaryDay[] }) {
 
 export function MealRecordsView({ data }: { data: MealRecord[] }) {
   if (!data.length) return emptyState()
+  const days = new Map<string, MealRecord[]>()
+  for (const record of data) {
+    const records = days.get(record.date)
+    if (records) records.push(record)
+    else days.set(record.date, [record])
+  }
   return <div className="pro-section">
     <div className="pro-section-intro"><h3>Anotaciones de comidas</h3><p className="pro-muted">Texto original y alimentos confirmados.</p></div>
-    {data.map((record, index) => <article className="pro-item" key={index}>
-      <p className="pro-muted">{dateLabel(record.date)}</p>
-      <h3>{record.meal}</h3>
-      {record.noteText && <div className="pro-note"><span className="pro-note-label">Anotación original</span><p>{record.noteText}</p></div>}
-      {record.items.length > 0 ? <ul className="pro-entries">
-        {record.items.map((item, i) => <li key={i}>
-          <strong>{item.food}</strong>
-          <span>{amount(item.quantity)} {item.unit ?? ''}{item.group ? ` · ${item.group}` : ''}{item.portions !== null ? ` · ${portions(item.portions)}` : ''}</span>
-          {item.userDefined && <small>Definido por el paciente</small>}
-        </li>)}
-      </ul> : <p className="pro-muted">No hay alimentos confirmados para esta anotación.</p>}
-    </article>)}
+    {Array.from(days, ([date, records]) => <section className="pro-record-day" key={date} aria-label={dateLabel(date)}>
+      <h3><time dateTime={date}>{dateLabel(date)}</time></h3>
+      {records.map((record, index) => <article className="pro-item" key={index}>
+        <h4>{record.meal}</h4>
+        {record.noteText && <div className="pro-note"><span className="pro-note-label">Anotación original</span><p>{record.noteText}</p></div>}
+        {record.items.length > 0 ? <ul className="pro-entries">
+          {record.items.map((item, i) => <li key={i}>
+            <strong>{item.food}</strong>
+            <span>{amount(item.quantity)} {item.unit ?? ''}{item.group ? ` · ${item.group}` : ''}{item.portions !== null ? ` · ${portions(item.portions)}` : ''}</span>
+            {item.userDefined && <small>Definido por el paciente</small>}
+          </li>)}
+        </ul> : <p className="pro-muted">No hay alimentos confirmados para esta anotación.</p>}
+      </article>)}
+    </section>)}
   </div>
 }
 

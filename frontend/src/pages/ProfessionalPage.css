@@ -219,3 +219,14 @@
 @media (max-width: 767px) {
   .pro-card .pro-detail-back { flex-basis: 100%; text-align: start; }
 }
+
+.pro-record-day > h3 {
+  margin: 0;
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+.pro-record-day .pro-item:first-of-type { padding-top: 0; border-top: 0; }
+.pro-record-day h4 {
+  margin: 0 0 var(--s1);
+  font: 600 var(--fs-body)/24px var(--font-body);
+}
