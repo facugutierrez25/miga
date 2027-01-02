@@ -30,9 +30,10 @@ export function addDays(iso: string, delta: number): string {
   return toISO(d)
 }
 
-export function formatLongDate(iso: string): string {
+export function formatLongDate(iso: string, today: string): string {
   return new Date(iso + 'T12:00:00').toLocaleDateString('es-UY', {
     weekday: 'long', day: 'numeric', month: 'long',
+    ...(iso.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : {}),
   })
 }
 

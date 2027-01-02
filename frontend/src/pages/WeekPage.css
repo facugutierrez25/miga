@@ -32,6 +32,7 @@
 }
 
 .semana-nav__btn {
+  flex: 0 0 44px;
   width: 44px;
   height: 44px;
   display: grid;
@@ -58,8 +59,27 @@
 }
 
 .semana-nav__title {
+  min-width: 0;
+  text-align: center;
   font-size: var(--fs-sm);
   font-weight: 500;
+}
+
+/* Atajo al período actual, visible sólo al consultar el historial. */
+.semana-return-current {
+  display: block;
+  margin: 0 auto;
+  min-height: 44px;
+  padding: 0 var(--s2);
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  border-radius: var(--radius-control);
+  cursor: pointer;
 }
 
 /* Descarga: un solo botón que abre CSV o Excel */

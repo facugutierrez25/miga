@@ -361,3 +361,10 @@ test('Extra sin porciones se presenta como opcional, no como una comida pendient
   expect(within(panel).queryByText('Sigue')).not.toBeInTheDocument()
   expect(mockSaveNote).not.toHaveBeenCalled()
 })
+
+test('al consultar un día de otro año, el encabezado muestra el año del registro', async () => {
+  setup('/hoy?fecha=2025-12-31')
+  await screen.findByRole('group', { name: 'Comidas del día' })
+  expect(screen.getAllByRole('heading', { level: 1 })[0]).toHaveTextContent('miércoles, 31 de diciembre de 2025')
+  expect(mockGetDayRecord).toHaveBeenCalledWith('tok', '2025-12-31', expect.anything())
+})

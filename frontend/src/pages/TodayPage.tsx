@@ -158,7 +158,7 @@ function TodayContent() {
 
   const title = isToday ? (
     <>{name ? `${greeting(now)}, ${name}` : greeting(now)}<span className="punto-miga">.</span></>
-  ) : formatLongDate(date)
+  ) : formatLongDate(date, TODAY)
 
   const dateNavigation = (
     <nav className="hoy-fecha-nav" aria-label="Navegación por fecha">
