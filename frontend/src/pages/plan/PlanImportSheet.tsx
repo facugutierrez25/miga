@@ -22,7 +22,9 @@ export default function PlanImportSheet({ groups, replacing, busy, error, confli
 }) {
   const [source, setSource] = useState('')
   const [reviewing, setReviewing] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
+  const [pendingPdfText, setPendingPdfText] = useState<string | null>(null)
   const [pdfError, setPdfError] = useState<string | null>(null)
   const [fromPdf, setFromPdf] = useState(false)
   const pdfRequest = useRef<AbortController | null>(null)
@@ -32,18 +34,23 @@ export default function PlanImportSheet({ groups, replacing, busy, error, confli
     pdfRequest.current = null
     setPdfBusy(false)
   }
+  const applyPdfText = (text: string) => {
+    setSource(text)
+    setFromPdf(true)
+    setShowErrors(false)
+    setReviewing(false)
+  }
   const readPdf = async (file: File) => {
-    if (source || busy || pdfRequest.current) return
+    if (busy || pdfRequest.current || pendingPdfText !== null) return
     const request = new AbortController()
     pdfRequest.current = request
     setPdfBusy(true)
     setPdfError(null)
-    setReviewing(false)
     try {
       const text = await extractPdfText(file, request.signal)
       if (pdfRequest.current === request && !request.signal.aborted) {
-        setSource(text)
-        setFromPdf(true)
+        if (source) setPendingPdfText(text)
+        else applyPdfText(text)
       }
     } catch (error) {
       if (pdfRequest.current === request && !request.signal.aborted) {
@@ -60,10 +67,49 @@ export default function PlanImportSheet({ groups, replacing, busy, error, confli
   const parsed = parsePlanImport(source, groups)
   const valid = parsed.meals.length > 0 && !parsed.errors.length
   const reviewHeading = useRef<HTMLHeadingElement>(null)
+  const errorsHeading = useRef<HTMLHeadingElement>(null)
+  const replaceHeading = useRef<HTMLHeadingElement>(null)
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const returnToEditor = useRef(false)
   useEffect(() => {
     if (reviewing && valid) reviewHeading.current?.focus()
   }, [reviewing, valid])
-  const close = () => { cancelPdf(); guard.cancel(onClose) }
+  useEffect(() => {
+    if (showErrors) errorsHeading.current?.focus()
+  }, [showErrors])
+  useEffect(() => {
+    if (!reviewing && !pdfBusy && pendingPdfText === null && returnToEditor.current) {
+      returnToEditor.current = false
+      editor.current?.focus()
+    }
+  }, [reviewing, pdfBusy, pendingPdfText])
+  useEffect(() => {
+    if (pendingPdfText !== null) replaceHeading.current?.focus()
+  }, [pendingPdfText])
+  const finishReplacement = (replace: boolean) => {
+    if (replace && pendingPdfText !== null) applyPdfText(pendingPdfText)
+    returnToEditor.current = true
+    setPendingPdfText(null)
+  }
+  const review = () => {
+    if (valid) {
+      setShowErrors(false)
+      setReviewing(true)
+    } else if (showErrors) {
+      errorsHeading.current?.focus()
+    } else {
+      setShowErrors(true)
+    }
+  }
+  const selectLine = (line: number) => {
+    const input = editor.current
+    if (!input) return
+    const lines = input.value.split('\n')
+    const start = lines.slice(0, line - 1).reduce((offset, text) => offset + text.length + 1, 0)
+    input.focus()
+    input.setSelectionRange(start, start + (lines[line - 1]?.length ?? 0))
+  }
+  const close = () => { cancelPdf(); setPendingPdfText(null); guard.cancel(onClose) }
   return <BottomSheet title="Importar plan desde PDF o texto" onClose={close}>
     {children}
     <div className="plan-import">
@@ -72,7 +118,7 @@ export default function PlanImportSheet({ groups, replacing, busy, error, confli
       <fieldset disabled={busy}>
         {!(reviewing && valid) && <>
         <label className="plan-import__file">Elegir PDF
-          <input type="file" accept=".pdf,application/pdf" disabled={pdfBusy || !!source} onChange={e => {
+          <input type="file" accept=".pdf,application/pdf" disabled={pdfBusy || pendingPdfText !== null} onChange={e => {
             const file = e.currentTarget.files?.[0]
             e.currentTarget.value = ''
             if (file) void readPdf(file)
@@ -80,18 +126,31 @@ export default function PlanImportSheet({ groups, replacing, busy, error, confli
         </label>
         {pdfBusy && <div className="plan-import__reading"><p role="status">Leyendo PDF…</p><button type="button" className="plan-import__edit" onClick={cancelPdf}>Cancelar lectura</button></div>}
         {pdfError && <p role="alert">{pdfError}</p>}
-        {source && <p className="plan-import__hint">Para elegir otro PDF, borrá primero el texto del editor.</p>}
+        {pendingPdfText !== null && <section className="plan-import__replace" aria-label="Reemplazar texto del plan">
+          <h3 tabIndex={-1} ref={replaceHeading}>¿Reemplazar el texto actual?</h3>
+          <p>Tu plan no cambia hasta que lo confirmes.</p>
+          <button type="button" className="plan-import__edit" onClick={() => finishReplacement(true)}>Reemplazar texto</button>
+          <button type="button" className="plan-import__edit" onClick={() => finishReplacement(false)}>Conservar mi texto</button>
+        </section>}
         {fromPdf && source && <p role="status">Compará con el PDF: pueden faltar indicaciones de imágenes o cambiar de orden. Corregí el texto antes de revisar.</p>}
         <details><summary>Ver formato de ejemplo</summary>
           <p>Una comida por encabezado, una porción por línea. La hora después de | es opcional.</p>
           <pre>{'Comida: Desayuno | 08:00\n1 Lácteos\n0,5 Cereales\n\nComida: Almuerzo\n2 Proteínas\n1 Verduras'}</pre>
         </details>
         <label>Texto de tu plan
-          <textarea rows={7} value={source} disabled={pdfBusy} onChange={e => { setSource(e.target.value); setReviewing(false); if (!e.target.value) setFromPdf(false) }} placeholder="Comida: Desayuno | 08:00" />
+          <textarea ref={editor} rows={7} value={source} disabled={pdfBusy || pendingPdfText !== null} onChange={e => { setSource(e.target.value); setReviewing(false); if (!e.target.value) setFromPdf(false) }} placeholder="Comida: Desayuno | 08:00" />
         </label>
         <p className="plan-import__hint">Usá los nombres de tus grupos: {groups.map(g => g.name).join(', ')}. No se convierten gramos ni alimentos a porciones. Hasta {MAX_IMPORT_LENGTH} caracteres.</p>
         </>}
-        {reviewing && parsed.errors.length > 0 && <div role="alert"><p>Corregí estas líneas antes de continuar.</p><ul>{parsed.errors.map((message, i) => <li key={i}>{message}</li>)}</ul></div>}
+        {showErrors && !pdfBusy && pendingPdfText === null && parsed.errors.length > 0 && <section className="plan-import__errors" aria-label="Errores del texto">
+          <h3 ref={errorsHeading} tabIndex={-1}>Corregí estas líneas antes de continuar.</h3>
+          <ul>{parsed.errors.map((message, i) => {
+            const line = /^Línea (\d+):/.exec(message)
+            return <li key={i}>{line
+              ? <button type="button" onClick={() => selectLine(Number(line[1]))}>{message}</button>
+              : message}</li>
+          })}</ul>
+        </section>}
         {reviewing && valid && <section aria-label="Vista previa del plan" className="plan-import__preview">
           <h3 tabIndex={-1} ref={reviewHeading}>Revisá las comidas antes de guardar</h3>
           <p>Las comidas se aplican todos los días. Los grupos sin indicaciones quedan en cero. Si varían por día, editalas manualmente.</p>
@@ -103,8 +162,8 @@ export default function PlanImportSheet({ groups, replacing, busy, error, confli
         </section>}
         {reviewing && valid
           ? <> <button className="btn-confirmar" disabled={busy || conflict} onClick={() => onSave(parsed.meals)}>{busy ? 'Guardando…' : replacing ? 'Confirmar y reemplazar comidas' : 'Confirmar y guardar plan'}</button>
-            <button className="plan-import__edit" disabled={busy} onClick={() => setReviewing(false)}>Editar texto</button></>
-          : <button className="btn-confirmar" disabled={pdfBusy || !source.trim() || conflict} onClick={() => setReviewing(true)}>Revisar plan</button>}
+            <button className="plan-import__edit" disabled={busy} onClick={() => { returnToEditor.current = true; setReviewing(false) }}>Editar texto</button></>
+          : <button className="btn-confirmar" disabled={pdfBusy || pendingPdfText !== null || !source.trim() || conflict} onClick={review}>Revisar plan</button>}
       </fieldset>
       {error && <p role="alert">{error}</p>}
       {conflict && <div role="alert"><p>El plan fue modificado en otro dispositivo. Recargá antes de confirmar.</p><button type="button" disabled={busy} onClick={() => { setReviewing(false); onReload() }}>Recargar plan</button></div>}
