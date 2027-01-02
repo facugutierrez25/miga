@@ -22,3 +22,27 @@
 .plan-import__file input { box-sizing: border-box; width: 100%; min-height: 44px; max-width: 100%; border: 1px solid var(--control-border); border-radius: 12px; padding: 8px; color: var(--ink); background: var(--bg); font: inherit; }
 .plan-import__file input::file-selector-button { min-height: 32px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; margin-inline-end: 8px; }
 .plan-import__reading { display: grid; gap: 8px; }
+
+.plan-import__errors {
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  padding: 12px;
+}
+.plan-import__errors h3 { margin: 0; font-size: 16px; }
+.plan-import__errors ul { padding: 0; list-style: none; margin: 8px 0 0; }
+.plan-import__errors li + li { border-top: 1px solid var(--line); }
+.plan-import__errors li { padding: 8px 0; }
+.plan-import__errors li button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: inherit;
+  cursor: pointer;
+}

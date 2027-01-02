@@ -76,3 +76,36 @@ it('permite pegar texto o reintentar tras error de PDF', async () => {
   expect(screen.getByLabelText('Elegir PDF')).toBeEnabled()
   expect(screen.getByLabelText('Texto de tu plan')).toBeEnabled()
 })
+
+it('permite ir a la línea con error y conserva la lista de errores al corregir el texto', () => {
+  const { onSave } = setup()
+  const source = 'Comida: Cena\n1 PRO\n200 g pollo\n1 Frutas'
+  fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: source } })
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
+  const heading = screen.getByRole('heading', { name: 'Corregí estas líneas antes de continuar.' })
+  expect(heading).toHaveFocus()
+  const error = screen.getByRole('button', { name: /Línea 3:/ })
+  fireEvent.click(error)
+  const editor = screen.getByLabelText('Texto de tu plan') as HTMLTextAreaElement
+  expect(editor).toHaveFocus()
+  expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe('200 g pollo')
+  fireEvent.change(editor, { target: { value: 'Comida: Cena\n1 PRO\n1 Frutas' } })
+  expect(screen.queryByRole('button', { name: /Línea 4:/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Línea 3:/ })).toBeInTheDocument()
+  fireEvent.change(editor, { target: { value: text } })
+  expect(screen.queryByText('Corregí estas líneas antes de continuar.')).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Vista previa del plan' })).not.toBeInTheDocument()
+  expect(onSave).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
+  expect(screen.getByRole('heading', { name: 'Revisá las comidas antes de guardar' })).toHaveFocus()
+})
+
+it('volver desde la revisión devuelve el foco al texto conservando lo escrito', () => {
+  const { onSave } = setup()
+  fireEvent.change(screen.getByLabelText('Texto de tu plan'), { target: { value: text } })
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar plan' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Editar texto' }))
+  expect(screen.getByLabelText('Texto de tu plan')).toHaveFocus()
+  expect(screen.getByLabelText('Texto de tu plan')).toHaveValue(text)
+  expect(onSave).not.toHaveBeenCalled()
+})
