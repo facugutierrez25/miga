@@ -205,3 +205,17 @@
   .pro-section { padding: 0 var(--s5) var(--s5); }
   .pro-summary li { grid-template-columns: 5.25rem minmax(0,1fr) minmax(9rem,auto); gap: var(--s3); }
 }
+
+.pro-detail-header h2 { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--s3)); }
+.pro-card .pro-detail-back {
+  flex: 0 0 auto;
+  background: transparent;
+  border-color: transparent;
+  padding-inline: var(--s2);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 767px) {
+  .pro-card .pro-detail-back { flex-basis: 100%; text-align: start; }
+}

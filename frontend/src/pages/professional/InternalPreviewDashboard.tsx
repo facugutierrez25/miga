@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { PatientAvatar, PlanView, SummaryView, MealRecordsView } from '../ProfessionalPage'
+import { useRef, useState } from 'react'
+import { PatientAvatar, PatientDetailHeader, PlanView, SummaryView, MealRecordsView } from '../ProfessionalPage'
 import type { PatientLink } from '../../api/professionals'
 import type { DemoData } from '../../api/professionalDemo'
 import { defaultDemo, demoDay, demoToday, demoPersonView } from './demoData'
@@ -9,6 +9,13 @@ type Tab = 'plan' | 'summary' | 'records'
 export default function InternalPreviewDashboard({ data = defaultDemo() }: { data?: DemoData }) {
   const [example, setExample] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
+  const [focusRequest, setFocusRequest] = useState(0)
+  const selectedTrigger = useRef<HTMLButtonElement | null>(null)
+  function returnToPatients() {
+    setSelected(null)
+    if (selectedTrigger.current?.isConnected) selectedTrigger.current.focus()
+    selectedTrigger.current = null
+  }
   const [tab, setTab] = useState<Tab>('plan')
   const [practiceInvite, setPracticeInvite] = useState(false)
   const date = demoToday()
@@ -20,7 +27,7 @@ export default function InternalPreviewDashboard({ data = defaultDemo() }: { dat
     <header className="pro-heading"><h1>Pacientes</h1><p className="pro-muted">Acceso interno de prueba. Los cambios de la demo no afectan a pacientes reales.</p></header>
     <div className="pro-workspace-tools">
       <section className="pro-card"><strong>Miga Profesional Beta</strong><p className="pro-muted">Acceso de prueba gratuito, sin acreditación clínica.</p></section>
-      <button type="button" className="pro-primary" onClick={() => { setExample(!example); setSelected(null); setTab('plan') }}>
+      <button type="button" className="pro-primary" onClick={() => { setExample(!example); setSelected(null); selectedTrigger.current = null; setTab('plan') }}>
         {example ? 'Quitar ejemplo' : 'Ver ejemplo de la interfaz'}
       </button>
       <details className="pro-invite-disclosure">
@@ -37,11 +44,11 @@ export default function InternalPreviewDashboard({ data = defaultDemo() }: { dat
         <h2>Tus pacientes</h2><span className="pro-list-count">{example ? links.length : '0'}</span>
       </header>
       {example ? <ul className="pro-patient-list">{links.map((person,i)=><li key={person.patientId}><button type="button" className="pro-patient-button" aria-pressed={selected===i}
-        onClick={() => {setSelected(i);setTab('plan')}}><PatientAvatar link={person} /><span className="pro-patient-info"><strong>{person.firstName}</strong><small>3 secciones</small></span><span className="pro-patient-arrow" aria-hidden="true">›</span></button></li>)}</ul>
+        onClick={event => {selectedTrigger.current = event.currentTarget; setSelected(i); setTab('plan'); setFocusRequest(n => n + 1)}}><PatientAvatar link={person} /><span className="pro-patient-info"><strong>{person.firstName}</strong><small>3 secciones</small></span><span className="pro-patient-arrow" aria-hidden="true">›</span></button></li>)}</ul>
         : <p className="pro-muted">No hay pacientes vinculados en esta página.</p>}
       </section>
       {example && link && view ? <section className="pro-card pro-detail" aria-label="Ficha de ejemplo">
-        <header className="pro-detail-header"><PatientAvatar link={link}/><div><h2>{link.firstName}</h2><p className="pro-muted">Información compartida</p></div></header>
+        <PatientDetailHeader link={link} focusRequest={focusRequest} onBack={returnToPatients} />
         <nav className="pro-tabs" aria-label="Información de ejemplo">
           {([['plan', 'Plan vigente'], ['summary', 'Resumen'], ['records', 'Anotaciones']] as const).map(([value,label]) =>
             <button type="button" key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}

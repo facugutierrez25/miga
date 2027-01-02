@@ -57,6 +57,19 @@ export function PatientAvatar({ link }: { link: PatientLink }) {
   return <span className="pro-avatar" aria-hidden="true">{initial}</span>
 }
 
+export function PatientDetailHeader({ link, focusRequest, onBack, verified = false }: {
+  link: PatientLink; focusRequest: number; onBack: () => void; verified?: boolean
+}) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { heading.current?.focus() }, [focusRequest])
+  return <header className="pro-detail-header">
+    <PatientAvatar link={link} />
+    <div><h2 ref={heading} tabIndex={-1}>{linkName(link)}</h2><p className="pro-muted">Información compartida</p></div>
+    {verified && <span className="pro-active-badge">Vínculo activo</span>}
+    <button type="button" className="pro-detail-back" onClick={onBack}>Volver a pacientes</button>
+  </header>
+}
+
 function emptyState() {
   return <p className="pro-muted">No hay información registrada en este período.</p>
 }
@@ -192,7 +205,7 @@ function PrivateSection({ token, link, tab, from, to, denied }: {
   return <MealRecordsView data={data.value} />
 }
 
-function PatientDetail({ token, initial, denied }: { token: string; initial: PatientLink; denied: () => void }) {
+function PatientDetail({ token, initial, denied, focusRequest, onBack }: { token: string; initial: PatientLink; denied: () => void; focusRequest: number; onBack: () => void }) {
   const [link, setLink] = useState<PatientLink | null>(null)
   const [tab, setTab] = useState<Tab | null>(null)
   const today = dayInUruguay()
@@ -237,11 +250,7 @@ function PatientDetail({ token, initial, denied }: { token: string; initial: Pat
   const validRange = !!from && !!to && from >= link.recordsFrom && to <= today && to >= from && to <= moveDay(from, 6)
   const available = link.recordsFrom <= today
   return <section className="pro-card pro-detail" aria-label="Ficha del paciente">
-    <header className="pro-detail-header">
-      <PatientAvatar link={link} />
-      <div><h2>{linkName(link)}</h2><p className="pro-muted">Información compartida</p></div>
-      <span className="pro-active-badge">Vínculo activo</span>
-    </header>
+    <PatientDetailHeader link={link} focusRequest={focusRequest} onBack={onBack} verified />
     {!tabs.length && <p className="pro-muted">Todavía no comparte plan ni registros. El vínculo no da acceso a esa información.</p>}
     {tabs.length > 0 && <nav className="pro-tabs" aria-label="Información compartida">
       {tabs.map(t => <button type="button" key={t.tab} aria-pressed={tab === t.tab} onClick={() => setTab(t.tab)}>{t.label}</button>)}
@@ -266,6 +275,14 @@ function PatientDetail({ token, initial, denied }: { token: string; initial: Pat
 export function ProfessionalDashboard({ token }: { token: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [selected, setSelected] = useState<PatientLink | null>(null)
+  const [focusRequest, setFocusRequest] = useState(0)
+  const selectedTrigger = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => { if (!selected) selectedTrigger.current = null }, [selected])
+  function returnToPatients() {
+    setSelected(null)
+    if (selectedTrigger.current?.isConnected) selectedTrigger.current.focus()
+    selectedTrigger.current = null
+  }
   const [cursor, setCursor] = useState(0)
   const [previous, setPrevious] = useState<number[]>([])
   const [revision, setRevision] = useState(0)
@@ -275,12 +292,14 @@ export function ProfessionalDashboard({ token }: { token: string }) {
   const denied = useCallback(() => {
     paused.current = true
     active.current?.abort()
+    selectedTrigger.current = null
     setSelected(null)
     setState({ kind: 'unavailable' })
   }, [])
   const reload = useCallback(() => {
     paused.current = false
     active.current?.abort()
+    selectedTrigger.current = null
     setSelected(null)
     setState({ kind: 'loading' })
     setRevision(r => r + 1)
@@ -319,6 +338,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
     function hide() {
       paused.current = true
       active.current?.abort()
+      selectedTrigger.current = null
       // Limpiar antes de que Safari congele la página en el historial.
       flushSync(() => {
         setSelected(null)
@@ -349,6 +369,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
   function paginate(next: number, back = false) {
     paused.current = false
     active.current?.abort()
+    selectedTrigger.current = null
     setSelected(null)
     setState({ kind: 'loading' })
     setPrevious(values => back ? values.slice(0, -1) : [...values, cursor])
@@ -380,7 +401,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
             : <ul className="pro-patient-list">
               {state.page.patients.map((link, index) => <li key={link.consentId}>
                 <button type="button" className="pro-patient-button" aria-label={linkName(link)} aria-describedby={`pro-shared-${index}`} aria-pressed={selected?.consentId === link.consentId}
-                  onClick={() => setSelected(link)}>
+                  onClick={event => { selectedTrigger.current = event.currentTarget; setSelected(link); setFocusRequest(n => n + 1) }}>
                   <PatientAvatar link={link} />
                   <span className="pro-patient-info"><strong>{linkName(link)}</strong><small id={`pro-shared-${index}`}>{sharedLabel(link)}</small></span>
                   <span className="pro-patient-arrow" aria-hidden="true">›</span>
@@ -392,7 +413,7 @@ export function ProfessionalDashboard({ token }: { token: string }) {
             {state.page.nextCursor !== null && <button type="button" onClick={() => paginate(state.page.nextCursor!)}>Siguiente</button>}
           </div>
         </section>
-        {selected ? <PatientDetail key={selected.consentId} token={token} initial={selected} denied={denied} />
+        {selected ? <PatientDetail key={selected.consentId} token={token} initial={selected} denied={denied} focusRequest={focusRequest} onBack={returnToPatients} />
           : <section className="pro-card pro-empty-detail" aria-label="Ficha del paciente">
               <h2>Ficha del paciente</h2><p className="pro-muted">Elegí una persona.</p>
             </section>}
